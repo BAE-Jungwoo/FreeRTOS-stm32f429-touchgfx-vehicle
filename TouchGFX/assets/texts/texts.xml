@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextDatabase xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="texts.xsd" Version="4.22.1">
+  <Languages>
+    <Language Id="GB" />
+  </Languages>
+  <Texts>
+    <TextGroup Id="Dashboard">
+      <Text Id="T_SPEED_VALUE" Alignment="Center" TypographyId="dash_huge">
+        <Translation Language="GB">&lt;spd&gt;</Translation>
+      </Text>
+      <Text Id="T_SPEED_UNIT" Alignment="Center" TypographyId="dash_label">
+        <Translation Language="GB">km/h</Translation>
+      </Text>
+      <Text Id="T_LIGHTS_AUTO" Alignment="Center" TypographyId="dash_label">
+        <Translation Language="GB">LIGHTS AUTO</Translation>
+      </Text>
+      <Text Id="T_LIGHTS_ON" Alignment="Center" TypographyId="dash_label">
+        <Translation Language="GB">LIGHTS ON</Translation>
+      </Text>
+      <Text Id="T_LIGHTS_OFF" Alignment="Center" TypographyId="dash_label">
+        <Translation Language="GB">LIGHTS OFF</Translation>
+      </Text>
+      <Text Id="T_SIGNAL_LEFT" Alignment="Center" TypographyId="dash_title">
+        <Translation Language="GB">«</Translation>
+      </Text>
+      <Text Id="T_SIGNAL_RIGHT" Alignment="Center" TypographyId="dash_title">
+        <Translation Language="GB">»</Translation>
+      </Text>
+      <Text Id="T_RPM" Alignment="Left" TypographyId="dash_label">
+        <Translation Language="GB">RPM</Translation>
+      </Text>
+      <Text Id="T_AMBIENT" Alignment="Left" TypographyId="dash_label">
+        <Translation Language="GB">AMBIENT</Translation>
+      </Text>
+      <Text Id="T_AMB_VALUE" Alignment="Left" TypographyId="dash_value">
+        <Translation Language="GB">&lt;amb&gt;</Translation>
+      </Text>
+      <Text Id="T_OVERSPEED" Alignment="Left" TypographyId="dash_label">
+        <Translation Language="GB">! OVER SPEED</Translation>
+      </Text>
+      <Text Id="T_HINT_INFO" Alignment="Right" TypographyId="dash_label">
+        <Translation Language="GB">TAP HERE FOR INFO</Translation>
+      </Text>
+      <Text Id="T_INFO_TITLE" Alignment="Center" TypographyId="dash_title">
+        <Translation Language="GB">SENSOR MONITOR</Translation>
+      </Text>
+      <Text Id="T_POT" Alignment="Left" TypographyId="dash_label">
+        <Translation Language="GB">POT (SPEED)</Translation>
+      </Text>
+      <Text Id="T_POT_VALUE" Alignment="Left" TypographyId="dash_value">
+        <Translation Language="GB">&lt;pot&gt;</Translation>
+      </Text>
+      <Text Id="T_LDR" Alignment="Left" TypographyId="dash_label">
+        <Translation Language="GB">LDR (LIGHT)</Translation>
+      </Text>
+      <Text Id="T_LDR_VALUE" Alignment="Left" TypographyId="dash_value">
+        <Translation Language="GB">&lt;ldr&gt;</Translation>
+      </Text>
+      <Text Id="T_HINT_BACK" Alignment="Center" TypographyId="dash_label">
+        <Translation Language="GB">TAP ANYWHERE TO GO BACK</Translation>
+      </Text>
+    </TextGroup>
+  </Texts>
+  <Typographies>
+    <Typography Id="dash_huge" Font="Asap-Regular.ttf" Size="52" Bpp="4" Direction="LTR" FallbackCharacter="?" WildcardCharacterRanges="0-9" />
+    <Typography Id="dash_title" Font="Asap-Regular.ttf" Size="22" Bpp="4" Direction="LTR" FallbackCharacter="?" />
+    <Typography Id="dash_value" Font="Asap-Regular.ttf" Size="20" Bpp="4" Direction="LTR" FallbackCharacter="?" WildcardCharacterRanges="0-9" />
+    <Typography Id="dash_label" Font="Asap-Regular.ttf" Size="14" Bpp="4" Direction="LTR" FallbackCharacter="?" />
+    <Typography Id="Typography_00" Font="verdana.ttf" Size="20" Bpp="4" Direction="LTR" FallbackCharacter="?" />
+  </Typographies>
+</TextDatabase>

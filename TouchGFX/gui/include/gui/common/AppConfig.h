@@ -1,0 +1,14 @@
+#ifndef APP_CONFIG_H
+#define APP_CONFIG_H
+
+#define APP_ADC_MAX_VALUE          4095
+#define APP_MAX_SPEED_KMH          180
+
+#define APP_LIGHT_ON_THRESHOLD     3250
+#define APP_LIGHT_OFF_THRESHOLD    3500
+
+#define APP_BLINK_PERIOD_MS        500U
+#define APP_SIMULATOR_FPS          60U
+#define APP_SIM_BLINK_TICKS        ((APP_BLINK_PERIOD_MS * APP_SIMULATOR_FPS) / 1000U)
+
+#endif /* APP_CONFIG_H */

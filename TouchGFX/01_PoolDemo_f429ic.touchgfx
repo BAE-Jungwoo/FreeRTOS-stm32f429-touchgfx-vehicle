@@ -1,0 +1,502 @@
+{
+  "Application": {
+    "Screens": [
+      {
+        "Name": "Dashboard",
+        "CanvasBufferSize": 4800,
+        "Components": [
+          {
+            "Type": "Box",
+            "Name": "bg",
+            "Width": 320,
+            "Height": 240,
+            "Color": {
+              "Red": 8,
+              "Green": 11,
+              "Blue": 16
+            }
+          },
+          {
+            "Type": "Box",
+            "Name": "topBar",
+            "Width": 320,
+            "Height": 38,
+            "Color": {
+              "Red": 18,
+              "Green": 23,
+              "Blue": 32
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "signalLeft",
+            "X": 6,
+            "Y": 7,
+            "Width": 10,
+            "Height": 22,
+            "TextId": "T_SIGNAL_LEFT",
+            "TextRotation": "0",
+            "Color": {
+              "Green": 230,
+              "Blue": 118
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "signalRight",
+            "X": 270,
+            "Y": 7,
+            "Width": 44,
+            "Height": 24,
+            "TextId": "T_SIGNAL_RIGHT",
+            "TextRotation": "0",
+            "Color": {
+              "Green": 230,
+              "Blue": 118
+            }
+          },
+          {
+            "Type": "Box",
+            "Name": "headlightPill",
+            "X": 110,
+            "Y": 7,
+            "Width": 100,
+            "Height": 24,
+            "Color": {
+              "Red": 28,
+              "Green": 35,
+              "Blue": 46
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "headlightLabel",
+            "X": 110,
+            "Y": 11,
+            "Width": 100,
+            "Height": 20,
+            "TextId": "T_LIGHTS_AUTO",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 95,
+              "Green": 105,
+              "Blue": 120
+            }
+          },
+          {
+            "Type": "Circle",
+            "Name": "gaugeTrack",
+            "X": 14,
+            "Y": 42,
+            "Width": 150,
+            "Height": 150,
+            "Color": {
+              "Red": 26,
+              "Green": 32,
+              "Blue": 42
+            },
+            "CenterX": 75.0,
+            "CenterY": 75.0,
+            "Radius": 64.0,
+            "LineWidth": 14.0,
+            "StartAngle": 225.0,
+            "EndAngle": 495.0,
+            "CapPrecision": "Butt"
+          },
+          {
+            "Type": "Circle",
+            "Name": "gaugeFill",
+            "X": 14,
+            "Y": 42,
+            "Width": 150,
+            "Height": 150,
+            "Color": {
+              "Green": 229,
+              "Blue": 255
+            },
+            "CenterX": 75.0,
+            "CenterY": 75.0,
+            "Radius": 64.0,
+            "LineWidth": 14.0,
+            "StartAngle": 225.0,
+            "EndAngle": 225.0,
+            "CapPrecision": "Butt"
+          },
+          {
+            "Type": "TextArea",
+            "Name": "speedValue",
+            "X": 19,
+            "Y": 88,
+            "Width": 140,
+            "Height": 58,
+            "TextId": "T_SPEED_VALUE",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "UseBuffer": true,
+              "BufferSize": 4
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "speedUnit",
+            "X": 19,
+            "Y": 146,
+            "Width": 140,
+            "Height": 22,
+            "TextId": "T_SPEED_UNIT",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 120,
+              "Green": 130,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "Box",
+            "Name": "panel",
+            "X": 176,
+            "Y": 42,
+            "Width": 138,
+            "Height": 150,
+            "Color": {
+              "Red": 15,
+              "Green": 20,
+              "Blue": 28
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "rpmLabel",
+            "X": 186,
+            "Y": 50,
+            "Width": 90,
+            "Height": 18,
+            "TextId": "T_RPM",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 120,
+              "Green": 130,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "Box",
+            "Name": "rpmTrack",
+            "X": 186,
+            "Y": 72,
+            "Width": 118,
+            "Height": 10,
+            "Color": {
+              "Red": 30,
+              "Green": 38,
+              "Blue": 50
+            }
+          },
+          {
+            "Type": "Box",
+            "Name": "rpmFill",
+            "X": 186,
+            "Y": 72,
+            "Width": 1,
+            "Height": 10,
+            "Color": {
+              "Red": 255,
+              "Green": 179
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "ambLabel",
+            "X": 186,
+            "Y": 94,
+            "Width": 100,
+            "Height": 18,
+            "TextId": "T_AMBIENT",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 120,
+              "Green": 130,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "Box",
+            "Name": "ambTrack",
+            "X": 186,
+            "Y": 116,
+            "Width": 118,
+            "Height": 10,
+            "Color": {
+              "Red": 30,
+              "Green": 38,
+              "Blue": 50
+            }
+          },
+          {
+            "Type": "Box",
+            "Name": "ambFill",
+            "X": 186,
+            "Y": 116,
+            "Width": 1,
+            "Height": 10,
+            "Color": {
+              "Red": 120,
+              "Green": 180,
+              "Blue": 255
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "ambValue",
+            "X": 186,
+            "Y": 136,
+            "Width": 118,
+            "Height": 26,
+            "TextId": "T_AMB_VALUE",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 200,
+              "Green": 210,
+              "Blue": 225
+            },
+            "Wildcard1": {
+              "UseBuffer": true,
+              "BufferSize": 5
+            }
+          },
+          {
+            "Type": "Box",
+            "Name": "bottomBar",
+            "Y": 204,
+            "Width": 320,
+            "Height": 36,
+            "Color": {
+              "Red": 18,
+              "Green": 23,
+              "Blue": 32
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "warnLabel",
+            "X": 8,
+            "Y": 211,
+            "Width": 160,
+            "Height": 22,
+            "Visible": false,
+            "TextId": "T_OVERSPEED",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 59,
+              "Blue": 48
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "hintLabel",
+            "X": 168,
+            "Y": 200,
+            "Width": 146,
+            "Height": 22,
+            "TextId": "T_HINT_INFO",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 95,
+              "Green": 105,
+              "Blue": 120
+            }
+          }
+        ],
+        "Interactions": []
+      },
+      {
+        "Name": "Info",
+        "Components": [
+          {
+            "Type": "Box",
+            "Name": "bg",
+            "Width": 320,
+            "Height": 240,
+            "Color": {
+              "Red": 8,
+              "Green": 11,
+              "Blue": 16
+            }
+          },
+          {
+            "Type": "Box",
+            "Name": "titleBar",
+            "Width": 320,
+            "Height": 46,
+            "Color": {
+              "Red": 18,
+              "Green": 23,
+              "Blue": 32
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "title",
+            "Y": 12,
+            "Width": 320,
+            "Height": 28,
+            "TextId": "T_INFO_TITLE",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "potLabel",
+            "X": 36,
+            "Y": 84,
+            "Width": 130,
+            "Height": 22,
+            "TextId": "T_POT",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 120,
+              "Green": 130,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "potValue",
+            "X": 180,
+            "Y": 78,
+            "Width": 110,
+            "Height": 30,
+            "TextId": "T_POT_VALUE",
+            "TextRotation": "0",
+            "Color": {
+              "Green": 229,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "UseBuffer": true,
+              "BufferSize": 5
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "ldrLabel",
+            "X": 36,
+            "Y": 132,
+            "Width": 130,
+            "Height": 22,
+            "TextId": "T_LDR",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 120,
+              "Green": 130,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "ldrValue",
+            "X": 180,
+            "Y": 126,
+            "Width": 110,
+            "Height": 30,
+            "TextId": "T_LDR_VALUE",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 120,
+              "Green": 180,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "UseBuffer": true,
+              "BufferSize": 5
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "hintBack",
+            "Y": 196,
+            "Width": 320,
+            "Height": 22,
+            "TextId": "T_HINT_BACK",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 95,
+              "Green": 105,
+              "Blue": 120
+            }
+          }
+        ],
+        "Interactions": []
+      }
+    ],
+    "CustomContainerDefinitions": [],
+    "Name": "01_PoolDemo_f429ic",
+    "Resolution": {
+      "Width": 240,
+      "Height": 320
+    },
+    "SelectedColorDepth": 16,
+    "StartupScreenName": "Dashboard",
+    "SelectedStartupLanguage": "GB",
+    "TouchGfxPath": "../Middlewares/ST/touchgfx",
+    "UIPath": ".",
+    "AvailableColorDepths": [
+      16
+    ],
+    "AvailableLCDs": {
+      "24": "LCD24bpp",
+      "16": "LCD16bpp"
+    },
+    "AvailableSections": [
+      "ExtFlashSection",
+      "IntFlashSection"
+    ],
+    "AvailableResolutions": [
+      {
+        "Width": 240,
+        "Height": 320
+      }
+    ],
+    "PhysicalButtons": [],
+    "FrameworkFeatures": {
+      "LCD16bpp": {
+        "Id": "LCD16bpp",
+        "IsEnabled": true
+      }
+    },
+    "GenerateAssetsCommand": "make -f simulator/gcc/Makefile assets -j8",
+    "PostGenerateCommand": "touchgfx update_project --project-file=simulator/msvs/Application.vcxproj",
+    "PostGenerateTargetCommand": "touchgfx update_project",
+    "CompileSimulatorCommand": "make -f simulator/gcc/Makefile -j8",
+    "RunSimulatorCommand": "build\\bin\\simulator.exe",
+    "CompileTargetCommandOverride": "make -f ../gcc/Makefile -j8",
+    "FlashTargetCommandOverride": "make -f ../gcc/Makefile flash",
+    "LandscapeSkinX": 0,
+    "LandscapeSkinY": 0,
+    "PortraitSkinX": 0,
+    "PortraitSkinY": 0,
+    "DisplayOrientation": "Landscape",
+    "Family": "STM32F4",
+    "SubFamily": "STM32F429/439",
+    "Toolchain": "STM32CubeIDE",
+    "Platform": "m4",
+    "ProjectFile": "../STM32F429I_DISCO_REV_E01.ioc",
+    "OptionalComponentsRoot": "../Middlewares/ST/touchgfx_components",
+    "OptionalComponents": [],
+    "AdditionalFeatures": [
+      "Vector"
+    ]
+  },
+  "Version": "4.22.1",
+  "CreatedBy": "4.22.1"
+}

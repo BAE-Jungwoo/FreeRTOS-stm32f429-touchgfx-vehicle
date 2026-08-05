@@ -1,0 +1,22 @@
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Local agent metadata
+.agents/
+.codex/
+
+# IDE and compiler build output
+**/Debug/
+**/Release/
+TouchGFX/build/
+
+*.o
+*.d
+*.elf
+*.hex
+*.bin
+*.map
+*.list
+*.log
+
