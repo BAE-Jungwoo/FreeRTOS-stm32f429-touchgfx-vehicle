@@ -20,12 +20,13 @@ public:
         HEADLIGHT_MODE_COUNT
     };
 
-    /** 방향지시등. 좌우가 동시에 켜지지는 않는다. */
+    /** 방향지시등. HAZARD에서는 좌우가 동시에 점멸한다. */
     enum TurnSignal
     {
         TURN_NONE = 0,
         TURN_LEFT,
-        TURN_RIGHT
+        TURN_RIGHT,
+        TURN_HAZARD
     };
 
     Model();
@@ -51,6 +52,8 @@ public:
     // ── 방향지시등 ────────────────────────────────────────────
     /** 켜져 있는 쪽을 다시 누르면 꺼진다. */
     void toggleTurnSignal(TurnSignal which);
+    /** 비상등을 켜거나 끈다. */
+    void toggleHazard();
     TurnSignal getTurnSignal() const
     {
         return turnSignal;
@@ -69,6 +72,11 @@ public:
     int getSpeed() const
     {
         return speedKmh;
+    }
+    /** WarningTask가 판단한 과속 경고 상태. */
+    bool isOverspeedWarning() const
+    {
+        return overspeedWarning;
     }
     int getRpmPercent() const
     {
@@ -93,9 +101,19 @@ protected:
     TurnSignal turnSignal;
     bool headlightOn;
     bool blinkOn;
+    bool overspeedWarning;
 
 #ifdef SIMULATOR
     int blinkCounter;
+#else
+    enum { PENDING_COMMAND_CAPACITY = 8 };
+
+    void postCommand(uint8_t command);
+    void retryPendingCommands();
+
+    uint8_t pendingCommands[PENDING_COMMAND_CAPACITY];
+    uint8_t pendingCommandHead;
+    uint8_t pendingCommandCount;
 #endif
 
     int speedKmh;

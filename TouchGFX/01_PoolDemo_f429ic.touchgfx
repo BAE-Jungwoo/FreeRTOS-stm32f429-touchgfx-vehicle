@@ -271,6 +271,34 @@
           },
           {
             "Type": "Box",
+            "Name": "hazardPill",
+            "X": 186,
+            "Y": 166,
+            "Width": 118,
+            "Height": 22,
+            "Color": {
+              "Red": 30,
+              "Green": 38,
+              "Blue": 50
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "hazardLabel",
+            "X": 186,
+            "Y": 168,
+            "Width": 118,
+            "Height": 18,
+            "TextId": "T_HAZARD",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 120,
+              "Green": 130,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "Box",
             "Name": "bottomBar",
             "Y": 204,
             "Width": 320,

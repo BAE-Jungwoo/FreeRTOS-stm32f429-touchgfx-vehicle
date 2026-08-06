@@ -32,9 +32,10 @@ KEEP extern const touchgfx::GlyphNode glyphs_Asap_Regular_14_4bpp[] FONT_TABLE_L
     {   977, 0x0056,   9,  11,  11,   0,   9,   0,   0, 0x00 }, // V
     {  1032, 0x0057,  13,  11,  11,   0,  12,   0,   0, 0x00 }, // W
     {  1109, 0x0059,   8,  11,  11,   0,   8,   0,   0, 0x00 }, // Y
-    {  1153, 0x0068,   6,  11,  11,   1,   8,   0,   0, 0x00 }, // h
-    {  1186, 0x006B,   6,  11,  11,   1,   7,   0,   0, 0x00 }, // k
-    {  1219, 0x006D,  10,   8,   8,   1,  12,   0,   0, 0x00 }  // m
+    {  1153, 0x005A,   8,  11,  11,   0,   9,   0,   0, 0x00 }, // Z
+    {  1197, 0x0068,   6,  11,  11,   1,   8,   0,   0, 0x00 }, // h
+    {  1230, 0x006B,   6,  11,  11,   1,   7,   0,   0, 0x00 }, // k
+    {  1263, 0x006D,  10,   8,   8,   1,  12,   0,   0, 0x00 }  // m
 };
 
 // Asap_Regular_14_4bpp
@@ -52,6 +53,6 @@ touchgfx::GeneratedFont& getFont_Asap_Regular_14_4bpp();
 
 touchgfx::GeneratedFont& getFont_Asap_Regular_14_4bpp()
 {
-    static touchgfx::GeneratedFont Asap_Regular_14_4bpp(glyphs_Asap_Regular_14_4bpp, 31, 17, 14, 0, 0, 4, 1, 1, 1, unicodes_Asap_Regular_14_4bpp, kerning_Asap_Regular_14_4bpp, 63, 0, 0, 0);
+    static touchgfx::GeneratedFont Asap_Regular_14_4bpp(glyphs_Asap_Regular_14_4bpp, 32, 17, 14, 0, 0, 4, 1, 1, 1, unicodes_Asap_Regular_14_4bpp, kerning_Asap_Regular_14_4bpp, 63, 0, 0, 0);
     return Asap_Regular_14_4bpp;
 }

@@ -20,6 +20,10 @@ const int TOPBAR_H = 38;      // 상단바 높이 (Designer 의 topBar 와 같�
 const int BOTTOMBAR_Y = 204;  // 하단바 시작 y
 const int ZONE_LEFT_END = 100;    // 좌회전 구역: x < 100
 const int ZONE_CENTER_END = 220;  // 헤드라이트 구역: 100 <= x < 220, 그 뒤는 우회전
+const int HAZARD_X = 176;
+const int HAZARD_Y = 162;
+const int HAZARD_W = 138;
+const int HAZARD_H = 34;
 }
 
 DashboardView::DashboardView()
@@ -28,7 +32,8 @@ DashboardView::DashboardView()
       currentMode(Model::HEADLIGHT_MODE_COUNT),
       currentOn(false),
       leftLit(-1),
-      rightLit(-1)
+      rightLit(-1),
+      hazardActive(-1)
 {
 }
 
@@ -57,8 +62,10 @@ void DashboardView::refreshFromModel()
     currentMode = Model::HEADLIGHT_MODE_COUNT;
     leftLit = -1;
     rightLit = -1;
+    hazardActive = -1;
 
     setSpeed(presenter->getSpeed());
+    setOverspeedWarning(presenter->isOverspeedWarning());
     setRpmPercent(presenter->getRpmPercent());
     setAmbient(presenter->getAmbientRaw());
     setHeadlight(presenter->getHeadlightMode(), presenter->isHeadlightOn());
@@ -78,7 +85,12 @@ void DashboardView::handleClickEvent(const touchgfx::ClickEvent& event)
     const int x = event.getX();
     const int y = event.getY();
 
-    if (y < TOPBAR_H)
+    if (x >= HAZARD_X && x < HAZARD_X + HAZARD_W &&
+        y >= HAZARD_Y && y < HAZARD_Y + HAZARD_H)
+    {
+        presenter->toggleHazard();
+    }
+    else if (y < TOPBAR_H)
     {
         if (x < ZONE_LEFT_END)
         {
@@ -106,6 +118,7 @@ void DashboardView::handleTickEvent()
     // 센서 값을 매 틱 반영한다. 각 set 함수가 값이 그대로면 스스로 빠져나가므로
     // 실제로 다시 그리는 건 변한 위젯뿐이다.
     setSpeed(presenter->getSpeed());
+    setOverspeedWarning(presenter->isOverspeedWarning());
     setRpmPercent(presenter->getRpmPercent());
     setAmbient(presenter->getAmbientRaw());
     setHeadlight(presenter->getHeadlightMode(), presenter->isHeadlightOn());
@@ -116,9 +129,11 @@ void DashboardView::applyTurnSignals()
 {
     const Model::TurnSignal sig = presenter->getTurnSignal();
     const bool phase = presenter->getBlinkPhase();
+    const bool hazard = sig == Model::TURN_HAZARD;
 
-    setTurnSignals(phase && sig == Model::TURN_LEFT,
-                   phase && sig == Model::TURN_RIGHT);
+    setHazard(hazard);
+    setTurnSignals(phase && (sig == Model::TURN_LEFT || hazard),
+                   phase && (sig == Model::TURN_RIGHT || hazard));
 }
 
 void DashboardView::setSpeed(int kmh)
@@ -147,7 +162,7 @@ void DashboardView::setSpeed(int kmh)
     {
         arcColor = Color::getColorFromRGB(0, 229, 255);
     }
-    else if (kmh <= OVERSPEED)
+    else if (kmh < APP_OVERSPEED_ON)
     {
         arcColor = Color::getColorFromRGB(255, 179, 0);
     }
@@ -158,12 +173,13 @@ void DashboardView::setSpeed(int kmh)
     gaugeFillPainter.setColor(arcColor);
     gaugeFill.updateArcEnd(GAUGE_START + (GAUGE_SWEEP * kmh) / MAX_SPEED);
     gaugeFill.invalidate();
+}
 
-    // 과속 경고
-    const bool over = (kmh > OVERSPEED);
-    if (over != warnLabel.isVisible())
+void DashboardView::setOverspeedWarning(bool active)
+{
+    if (active != warnLabel.isVisible())
     {
-        warnLabel.setVisible(over);
+        warnLabel.setVisible(active);
         warnLabel.invalidate();
     }
 }
@@ -251,6 +267,29 @@ void DashboardView::setTurnSignals(bool left, bool right)
         signalRight.setColor(right ? litColor : idleColor);
         signalRight.invalidate();
     }
+}
+
+void DashboardView::setHazard(bool active)
+{
+    if (static_cast<int>(active) == hazardActive)
+    {
+        return;
+    }
+    hazardActive = active;
+
+    if (active)
+    {
+        hazardPill.setColor(Color::getColorFromRGB(255, 59, 48));
+        hazardLabel.setColor(Color::getColorFromRGB(255, 255, 255));
+    }
+    else
+    {
+        hazardPill.setColor(Color::getColorFromRGB(30, 38, 50));
+        hazardLabel.setColor(Color::getColorFromRGB(120, 130, 145));
+    }
+
+    hazardPill.invalidate();
+    hazardLabel.invalidate();
 }
 
 void DashboardView::setBarWidth(touchgfx::Box& bar, int value, int maxValue, int fullWidth)

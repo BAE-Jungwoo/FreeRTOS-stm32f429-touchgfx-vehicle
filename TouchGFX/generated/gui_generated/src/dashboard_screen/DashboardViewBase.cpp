@@ -118,6 +118,16 @@ DashboardViewBase::DashboardViewBase()
     ambValue.setTypedText(touchgfx::TypedText(T_T_AMB_VALUE));
     add(ambValue);
 
+    hazardPill.setPosition(186, 166, 118, 22);
+    hazardPill.setColor(touchgfx::Color::getColorFromRGB(30, 38, 50));
+    add(hazardPill);
+
+    hazardLabel.setPosition(186, 168, 118, 18);
+    hazardLabel.setColor(touchgfx::Color::getColorFromRGB(120, 130, 145));
+    hazardLabel.setLinespacing(0);
+    hazardLabel.setTypedText(touchgfx::TypedText(T_T_HAZARD));
+    add(hazardLabel);
+
     bottomBar.setPosition(0, 204, 320, 36);
     bottomBar.setColor(touchgfx::Color::getColorFromRGB(18, 23, 32));
     add(bottomBar);

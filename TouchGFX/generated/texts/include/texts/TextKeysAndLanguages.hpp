@@ -22,6 +22,7 @@ enum TEXTS
     T_T_RPM,
     T_T_AMBIENT,
     T_T_AMB_VALUE,
+    T_T_HAZARD,
     T_T_OVERSPEED,
     T_T_HINT_INFO,
     T_T_INFO_TITLE,

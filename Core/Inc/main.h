@@ -36,6 +36,18 @@ extern "C" {
 
 /* Exported types ------------------------------------------------------------*/
 /* USER CODE BEGIN ET */
+typedef struct
+{
+  int32_t ambientRaw;
+  int32_t potRaw;
+  int32_t speedKmh;
+  int32_t rpmPercent;
+} SensorData;
+
+typedef struct
+{
+  char text[64];
+} LogMsg;
 
 typedef enum
 {
@@ -48,14 +60,17 @@ typedef enum
 {
     APP_TURN_NONE = 0,
     APP_TURN_LEFT,
-    APP_TURN_RIGHT
+    APP_TURN_RIGHT,
+	APP_TURN_HAZARD
 } AppTurnSignal;
 
 typedef enum
 {
     APP_CMD_HEADLIGHT_CYCLE = 0,
     APP_CMD_TURN_LEFT,
-    APP_CMD_TURN_RIGHT
+    APP_CMD_TURN_RIGHT,
+	APP_CMD_HAZARD_TOGGLE,
+	APP_CMD_TURN_CANCEL
 } AppCommand;
 
 /** ControlTask가 계산하고 TouchGFX가 표시하는 차량 상태. */
@@ -69,6 +84,7 @@ typedef struct
     uint8_t headlightOn;
     uint8_t turnSignal;
     uint8_t blinkOn;
+    uint8_t overspeedWarning;
 } AppState;
 
 /* USER CODE END ET */

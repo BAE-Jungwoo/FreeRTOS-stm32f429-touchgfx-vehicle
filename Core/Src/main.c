@@ -32,18 +32,6 @@
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
-typedef struct
-{
-  int32_t ambientRaw;
-  int32_t potRaw;
-  int32_t speedKmh;
-  int32_t rpmPercent;
-} SensorData;
-
-typedef struct
-{
-  char text[64];
-} LogMsg;
 
 typedef struct
 {
@@ -58,6 +46,7 @@ typedef struct
 /* USER CODE BEGIN PD */
 #define REFRESH_COUNT           ((uint32_t)1386)   /* SDRAM refresh counter */
 #define SDRAM_TIMEOUT           ((uint32_t)0xFFFF)
+#define APP_TURN_AUTO_CANCEL_MS	5000U
 
 /**
   * @brief  FMC SDRAM Mode definition register defines
@@ -115,6 +104,74 @@ const osThreadAttr_t GUI_Task_attributes = {
   .stack_size = 8192 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
+/* Definitions for sensorTask */
+osThreadId_t sensorTaskHandle;
+const osThreadAttr_t sensorTask_attributes = {
+  .name = "sensorTask",
+  .stack_size = 512 * 4,
+  .priority = (osPriority_t) osPriorityNormal,
+};
+/* Definitions for controlTask */
+osThreadId_t controlTaskHandle;
+const osThreadAttr_t controlTask_attributes = {
+  .name = "controlTask",
+  .stack_size = 384 * 4,
+  .priority = (osPriority_t) osPriorityAboveNormal,
+};
+/* Definitions for loggerTask */
+osThreadId_t loggerTaskHandle;
+const osThreadAttr_t loggerTask_attributes = {
+  .name = "loggerTask",
+  .stack_size = 512 * 4,
+  .priority = (osPriority_t) osPriorityLow,
+};
+/* Definitions for warningTask */
+osThreadId_t warningTaskHandle;
+const osThreadAttr_t warningTask_attributes = {
+  .name = "warningTask",
+  .stack_size = 384 * 4,
+  .priority = (osPriority_t) osPriorityNormal,
+};
+/* Definitions for sensorQueue */
+osMessageQueueId_t sensorQueueHandle;
+const osMessageQueueAttr_t sensorQueue_attributes = {
+  .name = "sensorQueue"
+};
+/* Definitions for commandQueue */
+osMessageQueueId_t commandQueueHandle;
+const osMessageQueueAttr_t commandQueue_attributes = {
+  .name = "commandQueue"
+};
+/* Definitions for stateQueue */
+osMessageQueueId_t stateQueueHandle;
+const osMessageQueueAttr_t stateQueue_attributes = {
+  .name = "stateQueue"
+};
+/* Definitions for logQueue */
+osMessageQueueId_t logQueueHandle;
+const osMessageQueueAttr_t logQueue_attributes = {
+  .name = "logQueue"
+};
+/* Definitions for warningQueue */
+osMessageQueueId_t warningQueueHandle;
+const osMessageQueueAttr_t warningQueue_attributes = {
+  .name = "warningQueue"
+};
+/* Definitions for turnCancelTimer */
+osTimerId_t turnCancelTimerHandle;
+const osTimerAttr_t turnCancelTimer_attributes = {
+  .name = "turnCancelTimer"
+};
+/* Definitions for statsMutex */
+osMutexId_t statsMutexHandle;
+const osMutexAttr_t statsMutex_attributes = {
+  .name = "statsMutex"
+};
+/* Definitions for adcSem */
+osSemaphoreId_t adcSemHandle;
+const osSemaphoreAttr_t adcSem_attributes = {
+  .name = "adcSem"
+};
 /* USER CODE BEGIN PV */
 /* ADC1 이 DMA 로 채우는 버퍼. 변환 순서(Rank)와 인덱스가 같다.
  *   [0] Rank1 = ADC_CHANNEL_5  = PA5 (조도)
@@ -124,40 +181,10 @@ const osThreadAttr_t GUI_Task_attributes = {
 volatile uint16_t adcBuf[2];
 
 /* 애플리케이션 RTOS 객체. CubeMX 재생성 시 유지되는 USER CODE 영역이다. */
-osThreadId_t sensorTaskHandle;
-osThreadId_t controlTaskHandle;
-osThreadId_t loggerTaskHandle;
-
-osMessageQueueId_t sensorQueueHandle;
-osMessageQueueId_t commandQueueHandle;
-osMessageQueueId_t stateQueueHandle;
-osMessageQueueId_t logQueueHandle;
-osSemaphoreId_t    adcSemHandle;
-osMutexId_t        statsMutexHandle;
 
 /* SensorTask와 LoggerTask가 공유하며 statsMutex로 보호한다. */
 static SensorStats sensorStats;
 
-static const osThreadAttr_t sensorTask_attributes = {
-  .name = "SensorTask",
-  .stack_size = 512 * 4,
-  .priority = (osPriority_t) osPriorityNormal,
-};
-static const osThreadAttr_t controlTask_attributes = {
-  .name = "ControlTask",
-  .stack_size = 384 * 4,
-  .priority = (osPriority_t) osPriorityAboveNormal,
-};
-static const osThreadAttr_t loggerTask_attributes = {
-  .name = "LoggerTask",
-  .stack_size = 512 * 4,
-  .priority = (osPriority_t) osPriorityLow,
-};
-
-static const osMutexAttr_t statsMutex_attributes = {
-  .name = "statsMutex",
-  .attr_bits = osMutexPrioInherit,
-};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -174,14 +201,17 @@ static void MX_USART1_UART_Init(void);
 static void MX_ADC1_Init(void);
 void StartDefaultTask(void *argument);
 extern void TouchGFX_Task(void *argument);
+extern void StartSensorTask(void *argument);
+extern void StartControlTask(void *argument);
+extern void StartLoggerTask(void *argument);
+void StartWarningTask(void *argument);
+void TurnCancelTimerCallback(void *argument);
 
 /* USER CODE BEGIN PFP */
-static void StartSensorTask(void *argument);
-static void StartControlTask(void *argument);
-static void StartLoggerTask(void *argument);
 static void appLog(const char* fmt, ...);
 static void PutLatestSensor(const SensorData* data);
 static void PutLatestState(const AppState* state);
+static void PutLatestWarningState(const AppState* state);
 
 static void BSP_SDRAM_Initialization_Sequence(SDRAM_HandleTypeDef *hsdram, FMC_SDRAM_CommandTypeDef *Command);
 
@@ -272,40 +302,58 @@ int main(void)
   MX_TouchGFX_PreOSInit();
   /* USER CODE BEGIN 2 */
 
-  /* 스케줄러 시작 전이라 태스크가 하나도 없다. 여기서는 appLog 가 아니라
-   * printf 를 그대로 써야 한다(logQueue 도 LoggerTask 도 아직 없다). */
   printf("HELLO, STM32!\n");
 
-  /* ADC 변환은 SensorTask가 시작한다. */
+  /* ADC 변환은 SensorTask가 시작 */
   /* USER CODE END 2 */
 
   /* Init scheduler */
   osKernelInitialize();
+  /* Create the mutex(es) */
+  /* creation of statsMutex */
+  statsMutexHandle = osMutexNew(&statsMutex_attributes);
 
   /* USER CODE BEGIN RTOS_MUTEX */
-  statsMutexHandle = osMutexNew(&statsMutex_attributes);
   if (statsMutexHandle == NULL) { Error_Handler(); }
   /* USER CODE END RTOS_MUTEX */
 
+  /* Create the semaphores(s) */
+  /* creation of adcSem */
+  adcSemHandle = osSemaphoreNew(1, 0, &adcSem_attributes);
+
   /* USER CODE BEGIN RTOS_SEMAPHORES */
-  /* 초기 토큰 0 개로 만든다. ADC 변환이 끝나야 비로소 열린다. */
-  adcSemHandle = osSemaphoreNew(1, 0, NULL);
   if (adcSemHandle == NULL) { Error_Handler(); }
   /* USER CODE END RTOS_SEMAPHORES */
 
+  /* Create the timer(s) */
+  /* creation of turnCancelTimer */
+  turnCancelTimerHandle = osTimerNew(TurnCancelTimerCallback, osTimerOnce, NULL, &turnCancelTimer_attributes);
+
   /* USER CODE BEGIN RTOS_TIMERS */
+  if(turnCancelTimerHandle == NULL) { Error_Handler(); }
   /* start timers, add new ones, ... */
   /* USER CODE END RTOS_TIMERS */
 
+  /* Create the queue(s) */
+  /* creation of sensorQueue */
+  sensorQueueHandle = osMessageQueueNew (1, sizeof(SensorData), &sensorQueue_attributes);
+
+  /* creation of commandQueue */
+  commandQueueHandle = osMessageQueueNew (16, sizeof(AppCommand), &commandQueue_attributes);
+
+  /* creation of stateQueue */
+  stateQueueHandle = osMessageQueueNew (1, sizeof(AppState), &stateQueue_attributes);
+
+  /* creation of logQueue */
+  logQueueHandle = osMessageQueueNew (16, sizeof(LogMsg), &logQueue_attributes);
+
+  /* creation of warningQueue */
+  warningQueueHandle = osMessageQueueNew (1, sizeof(AppState), &warningQueue_attributes);
+
   /* USER CODE BEGIN RTOS_QUEUES */
-  /* 깊이 1인 데이터 큐는 새 값이 들어오면 기존 값을 교체한다. */
-  sensorQueueHandle = osMessageQueueNew(1, sizeof(SensorData), NULL);
-  commandQueueHandle = osMessageQueueNew(8, sizeof(AppCommand), NULL);
-  stateQueueHandle   = osMessageQueueNew(1, sizeof(AppState), NULL);
-  logQueueHandle    = osMessageQueueNew(8, sizeof(LogMsg), NULL);
 
   if (sensorQueueHandle == NULL || commandQueueHandle == NULL ||
-      stateQueueHandle == NULL || logQueueHandle == NULL)
+      stateQueueHandle == NULL || logQueueHandle == NULL || warningQueueHandle == NULL)
   {
     Error_Handler();
   }
@@ -318,14 +366,23 @@ int main(void)
   /* creation of GUI_Task */
   GUI_TaskHandle = osThreadNew(TouchGFX_Task, NULL, &GUI_Task_attributes);
 
-  /* USER CODE BEGIN RTOS_THREADS */
+  /* creation of sensorTask */
   sensorTaskHandle = osThreadNew(StartSensorTask, NULL, &sensorTask_attributes);
+
+  /* creation of controlTask */
   controlTaskHandle = osThreadNew(StartControlTask, NULL, &controlTask_attributes);
+
+  /* creation of loggerTask */
   loggerTaskHandle = osThreadNew(StartLoggerTask, NULL, &loggerTask_attributes);
+
+  /* creation of warningTask */
+  warningTaskHandle = osThreadNew(StartWarningTask, NULL, &warningTask_attributes);
+
+  /* USER CODE BEGIN RTOS_THREADS */
 
   if (defaultTaskHandle == NULL || GUI_TaskHandle == NULL ||
       sensorTaskHandle == NULL || controlTaskHandle == NULL ||
-      loggerTaskHandle == NULL)
+      loggerTaskHandle == NULL || warningTaskHandle == NULL)
   {
     Error_Handler();
   }
@@ -858,6 +915,7 @@ static void PutLatestSensor(const SensorData* data)
 {
   SensorData discarded;
 
+  // 기존 값을 버리고 최신 값으로
   if (osMessageQueuePut(sensorQueueHandle, data, 0U, 0U) != osOK)
   {
     osMessageQueueGet(sensorQueueHandle, &discarded, NULL, 0U);
@@ -869,11 +927,24 @@ static void PutLatestState(const AppState* state)
 {
   AppState discarded;
 
+  // 기존 값을 버리고 최신 값으로
   if (osMessageQueuePut(stateQueueHandle, state, 0U, 0U) != osOK)
   {
     osMessageQueueGet(stateQueueHandle, &discarded, NULL, 0U);
     osMessageQueuePut(stateQueueHandle, state, 0U, 0U);
   }
+}
+
+static void PutLatestWarningState(const AppState* state)
+{
+	AppState discarded;
+
+	// 기존 값을 버리고 최신 값으로
+	if(osMessageQueuePut(warningQueueHandle, state, 0U, 0U) != osOK)
+	{
+		osMessageQueueGet(warningQueueHandle, &discarded, NULL, 0U);
+		osMessageQueuePut(warningQueueHandle, state, 0U, 0U);
+	}
 }
 
 uint8_t App_PostCommand(AppCommand command)
@@ -913,13 +984,16 @@ static void appLog(const char* fmt, ...)
   osMessageQueuePut(logQueueHandle, &m, 0, 0);
 }
 
-static void StartSensorTask(void *argument)
+void StartSensorTask(void *argument)
 {
   const int SMOOTH_SHIFT = 3;
+  const uint32_t sensorPeriodTicks =
+      (APP_SENSOR_PERIOD_MS * osKernelGetTickFreq() + 999U) / 1000U;
 
   int32_t ambient = 3700;
   int32_t pot = 1500;
   uint8_t failureReported = 0;
+  uint32_t nextSampleTick = osKernelGetTickCount();
 
   UNUSED(argument);
 
@@ -976,11 +1050,22 @@ static void StartSensorTask(void *argument)
       appLog("ADC start failed\n");
     }
 
-    osDelay(20);
+    nextSampleTick += sensorPeriodTicks;
+
+    uint32_t now = osKernelGetTickCount();
+    if ((int32_t)(nextSampleTick - now) > 0)
+    {
+      osDelayUntil(nextSampleTick);
+    }
+    else
+    {
+      /* ADC 타임아웃 등으로 주기를 넘기면 현재 시각부터 다시 맞춘다. */
+      nextSampleTick = now;
+    }
   }
 }
 
-static void StartControlTask(void *argument)
+void StartControlTask(void *argument)
 {
   AppState state = {
     .ambientRaw = 3700,
@@ -991,12 +1076,14 @@ static void StartControlTask(void *argument)
     .headlightOn = 0,
     .turnSignal = APP_TURN_NONE,
     .blinkOn = 1,
+	.overspeedWarning = 0U,
   };
   uint8_t autoLightOn = 0U;
   uint8_t lastHeadlight = 0xFFU;
   uint8_t lastLeft = 0xFFU;
   uint8_t lastRight = 0xFFU;
   uint32_t lastBlinkTick = osKernelGetTickCount();
+  const uint32_t turnCancelTicks = (APP_TURN_AUTO_CANCEL_MS * osKernelGetTickFreq() + 999U) / 1000U;
 
   UNUSED(argument);
 
@@ -1011,12 +1098,25 @@ static void StartControlTask(void *argument)
       {
         state.headlightMode = (state.headlightMode + 1U) % 3U;
       }
+      else if ((command == APP_CMD_TURN_LEFT || command == APP_CMD_TURN_RIGHT) && state.turnSignal == APP_TURN_HAZARD)
+      {
+    	  continue;
+      }
       else if (command == APP_CMD_TURN_LEFT)
       {
         state.turnSignal = (state.turnSignal == APP_TURN_LEFT)
                          ? APP_TURN_NONE : APP_TURN_LEFT;
         state.blinkOn = 1U;
         lastBlinkTick = osKernelGetTickCount();
+
+        if (state.turnSignal == APP_TURN_NONE) {
+        	(void)osTimerStop(turnCancelTimerHandle);
+        }
+        else {
+        	if (osTimerStart(turnCancelTimerHandle, turnCancelTicks) != osOK) {
+        		appLog("Turn timer start failed\n");
+        	}
+        }
       }
       else if (command == APP_CMD_TURN_RIGHT)
       {
@@ -1024,6 +1124,33 @@ static void StartControlTask(void *argument)
                          ? APP_TURN_NONE : APP_TURN_RIGHT;
         state.blinkOn = 1U;
         lastBlinkTick = osKernelGetTickCount();
+
+        if (state.turnSignal == APP_TURN_NONE) {
+        	(void)osTimerStop(turnCancelTimerHandle);
+		}
+		else {
+			if (osTimerStart(turnCancelTimerHandle, turnCancelTicks) != osOK) {
+				appLog("turn timer start failed\n");
+			}
+		}
+      }
+      else if (command == APP_CMD_HAZARD_TOGGLE)
+      {
+	    state.turnSignal = (state.turnSignal == APP_TURN_HAZARD)
+						 ? APP_TURN_NONE : APP_TURN_HAZARD;
+		state.blinkOn = 1U;
+		lastBlinkTick = osKernelGetTickCount();
+
+		(void)osTimerStop(turnCancelTimerHandle);
+      }
+      else if(command ==  APP_CMD_TURN_CANCEL)
+      {
+    	  if(state.turnSignal == APP_TURN_LEFT ||
+    	     state.turnSignal == APP_TURN_RIGHT)
+    	  {
+    		  state.turnSignal = APP_TURN_NONE;
+    		  state.blinkOn = 1U;
+    	  }
       }
     }
 
@@ -1074,8 +1201,8 @@ static void StartControlTask(void *argument)
       state.headlightOn = (state.headlightMode == APP_HEADLIGHT_ON);
     }
 
-    uint8_t leftOn = state.turnSignal == APP_TURN_LEFT && state.blinkOn;
-    uint8_t rightOn = state.turnSignal == APP_TURN_RIGHT && state.blinkOn;
+    uint8_t leftOn = (state.turnSignal == APP_TURN_LEFT || state.turnSignal == APP_TURN_HAZARD) && state.blinkOn;
+    uint8_t rightOn = (state.turnSignal == APP_TURN_RIGHT || state.turnSignal == APP_TURN_HAZARD) && state.blinkOn;
 
     if (state.headlightOn != lastHeadlight || leftOn != lastLeft || rightOn != lastRight)
     {
@@ -1091,11 +1218,11 @@ static void StartControlTask(void *argument)
       lastRight = rightOn;
     }
 
-    PutLatestState(&state);
+    PutLatestWarningState(&state);
   }
 }
 
-static void StartLoggerTask(void *argument)
+void StartLoggerTask(void *argument)
 {
   LogMsg m;
   uint32_t nextStats = 5000;
@@ -1488,6 +1615,64 @@ void StartDefaultTask(void *argument)
     osDelay(500);
   }
   /* USER CODE END 5 */
+}
+
+/* USER CODE BEGIN Header_StartWarningTask */
+/**
+* @brief Function implementing the warningTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartWarningTask */
+void StartWarningTask(void *argument)
+{
+  /* USER CODE BEGIN StartWarningTask */
+	AppState state;
+	uint8_t warningActive = 0U;
+	uint8_t previousWarning = 0U;
+
+	UNUSED(argument);
+  /* Infinite loop */
+  for(;;)
+  {
+	  if(osMessageQueueGet(warningQueueHandle, &state, NULL, osWaitForever) == osOK)
+	  {
+		  if(!warningActive && state.speedKmh >= APP_OVERSPEED_ON)
+		  {
+			  warningActive = 1U;
+		  }
+		  else if(warningActive && state.speedKmh <= APP_OVERSPEED_OFF)
+		  {
+			  warningActive = 0U;
+		  }
+
+		  state.overspeedWarning = warningActive;
+
+		  if(warningActive != previousWarning)
+		  {
+			  if(warningActive)
+			  {
+				  appLog("Overspeed Warning ON: %d km/h\n", (int)state.speedKmh);
+			  }
+			  else
+			  {
+				  appLog("Overspeed Warning OFF: %d km/h\n", (int)state.speedKmh);
+			  }
+			  previousWarning = warningActive;
+		  }
+		  PutLatestState(&state);
+	  }
+  }
+  /* USER CODE END StartWarningTask */
+}
+
+/* TurnCancelTimerCallback function */
+void TurnCancelTimerCallback(void *argument)
+{
+  /* USER CODE BEGIN TurnCancelTimerCallback */
+	UNUSED(argument);
+	(void)App_PostCommand(APP_CMD_TURN_CANCEL);
+  /* USER CODE END TurnCancelTimerCallback */
 }
 
 /**

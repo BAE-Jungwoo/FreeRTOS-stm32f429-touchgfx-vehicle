@@ -24,6 +24,9 @@ public:
     /** 속도계 갱신. kmh 는 0 ~ MAX_SPEED 로 클램프된다. */
     void setSpeed(int kmh);
 
+    /** WarningTask가 판단한 과속 경고 표시. */
+    void setOverspeedWarning(bool active);
+
     /** RPM 막대 갱신. 0 ~ 100 (%) */
     void setRpmPercent(int percent);
 
@@ -36,9 +39,11 @@ public:
     /** 방향지시등 화살표 표시. 깜빡임 위상은 Model 이 센다. */
     void setTurnSignals(bool left, bool right);
 
+    /** 비상등 버튼의 활성 상태를 표시한다. */
+    void setHazard(bool active);
+
     /** 게이지 눈금의 최대값. 속도를 만들어내는 Model 과 같아야 한다. */
     static const int MAX_SPEED = Model::MAX_SPEED;
-    static const int OVERSPEED = 130;
 
 protected:
     /** 막대 그래프 하나를 비율에 맞춰 다시 그린다. */
@@ -59,6 +64,7 @@ protected:
     /** 화살표 점등 상태. -1 은 "아직 한 번도 안 그림". */
     int leftLit;
     int rightLit;
+    int hazardActive;
 };
 
 #endif // DASHBOARDVIEW_HPP

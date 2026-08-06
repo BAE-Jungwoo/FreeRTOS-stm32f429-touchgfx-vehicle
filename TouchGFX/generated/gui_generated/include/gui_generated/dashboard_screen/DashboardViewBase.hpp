@@ -49,6 +49,8 @@ protected:
     touchgfx::Box ambTrack;
     touchgfx::Box ambFill;
     touchgfx::TextAreaWithOneWildcard ambValue;
+    touchgfx::Box hazardPill;
+    touchgfx::TextArea hazardLabel;
     touchgfx::Box bottomBar;
     touchgfx::TextArea warnLabel;
     touchgfx::TextArea hintLabel;

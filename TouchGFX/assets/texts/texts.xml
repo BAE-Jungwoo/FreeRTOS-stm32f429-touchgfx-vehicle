@@ -35,6 +35,9 @@
       <Text Id="T_AMB_VALUE" Alignment="Left" TypographyId="dash_value">
         <Translation Language="GB">&lt;amb&gt;</Translation>
       </Text>
+      <Text Id="T_HAZARD" Alignment="Center" TypographyId="dash_label">
+        <Translation Language="GB">HAZARD</Translation>
+      </Text>
       <Text Id="T_OVERSPEED" Alignment="Left" TypographyId="dash_label">
         <Translation Language="GB">! OVER SPEED</Translation>
       </Text>

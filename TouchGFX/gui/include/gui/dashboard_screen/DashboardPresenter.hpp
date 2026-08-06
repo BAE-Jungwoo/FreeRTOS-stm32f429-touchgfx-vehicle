@@ -36,6 +36,10 @@ public:
     {
         model->toggleTurnSignal(which);
     }
+    void toggleHazard()
+    {
+        model->toggleHazard();
+    }
 
     // ── View 가 Model 에서 읽어가는 값 ────────────────────────
     Model::HeadlightMode getHeadlightMode() const
@@ -57,6 +61,10 @@ public:
     int getSpeed() const
     {
         return model->getSpeed();
+    }
+    bool isOverspeedWarning() const
+    {
+        return model->isOverspeedWarning();
     }
     int getRpmPercent() const
     {

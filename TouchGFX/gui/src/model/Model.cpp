@@ -14,6 +14,7 @@ Model::Model()
       turnSignal(TURN_NONE),
       headlightOn(false),
       blinkOn(true),
+      overspeedWarning(false),
       speedKmh(65),
       rpmPercent(36),
       ambientRaw(3700),
@@ -21,12 +22,17 @@ Model::Model()
 {
 #ifdef SIMULATOR
     blinkCounter = 0;
+#else
+    pendingCommandHead = 0;
+    pendingCommandCount = 0;
 #endif
 }
 
 void Model::tick()
 {
 #ifndef SIMULATOR
+    retryPendingCommands();
+
     AppState state;
     if (App_ReadState(&state))
     {
@@ -38,8 +44,11 @@ void Model::tick()
         headlightOn   = state.headlightOn != 0;
         turnSignal    = static_cast<TurnSignal>(state.turnSignal);
         blinkOn       = state.blinkOn != 0;
+        overspeedWarning = state.overspeedWarning != 0;
     }
 #else
+
+    overspeedWarning = speedKmh >= APP_OVERSPEED_ON;
 
     if (headlightMode == HEADLIGHT_AUTO &&
         !headlightOn && ambientRaw < APP_LIGHT_ON_THRESHOLD)
@@ -78,7 +87,7 @@ bool Model::isHeadlightOn() const
 void Model::cycleHeadlightMode()
 {
 #ifndef SIMULATOR
-    App_PostCommand(APP_CMD_HEADLIGHT_CYCLE);
+    postCommand(APP_CMD_HEADLIGHT_CYCLE);
 #else
     headlightMode = static_cast<HeadlightMode>((headlightMode + 1) % HEADLIGHT_MODE_COUNT);
 #endif
@@ -87,7 +96,7 @@ void Model::cycleHeadlightMode()
 void Model::toggleTurnSignal(TurnSignal which)
 {
 #ifndef SIMULATOR
-    App_PostCommand(which == TURN_LEFT ? APP_CMD_TURN_LEFT : APP_CMD_TURN_RIGHT);
+    postCommand(which == TURN_LEFT ? APP_CMD_TURN_LEFT : APP_CMD_TURN_RIGHT);
 #else
     turnSignal = (turnSignal == which) ? TURN_NONE : which;
 
@@ -95,3 +104,52 @@ void Model::toggleTurnSignal(TurnSignal which)
     blinkOn = true;
 #endif
 }
+
+void Model::toggleHazard()
+{
+#ifndef SIMULATOR
+    postCommand(APP_CMD_HAZARD_TOGGLE);
+#else
+    turnSignal = (turnSignal == TURN_HAZARD) ? TURN_NONE : TURN_HAZARD;
+
+    blinkCounter = 0;
+    blinkOn = true;
+#endif
+}
+
+#ifndef SIMULATOR
+void Model::postCommand(uint8_t command)
+{
+    if (pendingCommandCount == 0U &&
+        App_PostCommand(static_cast<AppCommand>(command)))
+    {
+        return;
+    }
+
+    if (pendingCommandCount < PENDING_COMMAND_CAPACITY)
+    {
+        const uint8_t tail = static_cast<uint8_t>(
+            (pendingCommandHead + pendingCommandCount) % PENDING_COMMAND_CAPACITY);
+        pendingCommands[tail] = command;
+        ++pendingCommandCount;
+    }
+}
+
+void Model::retryPendingCommands()
+{
+    while (pendingCommandCount > 0U)
+    {
+        const AppCommand command =
+            static_cast<AppCommand>(pendingCommands[pendingCommandHead]);
+
+        if (!App_PostCommand(command))
+        {
+            break;
+        }
+
+        pendingCommandHead = static_cast<uint8_t>(
+            (pendingCommandHead + 1U) % PENDING_COMMAND_CAPACITY);
+        --pendingCommandCount;
+    }
+}
+#endif
