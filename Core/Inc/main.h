@@ -73,7 +73,7 @@ typedef enum
 	APP_CMD_TURN_CANCEL
 } AppCommand;
 
-/** ControlTask가 계산하고 TouchGFX가 표시하는 차량 상태. */
+// ControlTask가 계산하고 TouchGFX가 표시하는 차량 상태
 typedef struct
 {
     int32_t ambientRaw;
@@ -104,10 +104,12 @@ void Error_Handler(void);
 
 /* USER CODE BEGIN EFP */
 
-/** GUI 명령을 ControlTask에 전달한다. 큐가 차면 0을 반환한다. */
+// GUI 명령을 ControlTask에 전달
+// 큐가 차면 0을 반환
 uint8_t App_PostCommand(AppCommand command);
 
-/** 최신 차량 상태를 논블로킹으로 읽는다. 새 상태가 없으면 0을 반환한다. */
+// 최신 차량 상태를 논블로킹으로 읽음
+// 새 상태가 없으면 0을 반환
 uint8_t App_ReadState(AppState* state);
 
 /* USER CODE END EFP */

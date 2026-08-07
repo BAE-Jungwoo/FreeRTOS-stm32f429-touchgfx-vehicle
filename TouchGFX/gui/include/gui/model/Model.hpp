@@ -11,7 +11,8 @@ class ModelListener;
 class Model
 {
 public:
-    /** 헤드라이트 동작 모드. AUTO 일 때만 조도 센서가 판단한다. */
+    // 헤드라이트 동작 모드
+	// AUTO 일 때만 조도 센서가 판단
     enum HeadlightMode
     {
         HEADLIGHT_AUTO = 0,
@@ -20,7 +21,7 @@ public:
         HEADLIGHT_MODE_COUNT
     };
 
-    /** 방향지시등. HAZARD에서는 좌우가 동시에 점멸한다. */
+    // 방향지시등. HAZARD에서는 좌우가 동시에 점멸
     enum TurnSignal
     {
         TURN_NONE = 0,
@@ -36,44 +37,44 @@ public:
         modelListener = listener;
     }
 
-    /** 매 프레임 최신 제어 상태를 논블로킹으로 읽는다. */
+    // 매 프레임 최신 제어 상태를 논블로킹으로 읽음
     void tick();
 
-    // ── 헤드라이트 ────────────────────────────────────────────
-    /** AUTO -> ON -> OFF -> AUTO 순으로 순환 */
+    // 헤드라이트
+    // AUTO -> ON -> OFF -> AUTO 순으로 순환
     void cycleHeadlightMode();
     HeadlightMode getHeadlightMode() const
     {
         return headlightMode;
     }
-    /** ControlTask가 계산한 실제 점등 여부 */
+    // ControlTask가 계산한 실제 점등 여부
     bool isHeadlightOn() const;
 
-    // ── 방향지시등 ────────────────────────────────────────────
-    /** 켜져 있는 쪽을 다시 누르면 꺼진다. */
+    // 방향지시등
+    // 켜져 있는 쪽을 다시 누르면 꺼짐
     void toggleTurnSignal(TurnSignal which);
-    /** 비상등을 켜거나 끈다. */
+    // 비상등을 켜거나 끔
     void toggleHazard();
     TurnSignal getTurnSignal() const
     {
         return turnSignal;
     }
 
-    /** ControlTask가 계산한 방향지시등 점등 위상. */
+    // ControlTask가 계산한 방향지시등 점등 위상
     bool getBlinkPhase() const
     {
         return blinkOn;
     }
 
-    /** 시뮬레이터용 깜빡임 반주기. */
+    // 시뮬레이터용 깜빡임 반주기
     static const int BLINK_TICKS = APP_SIM_BLINK_TICKS;
 
-    // ── 센서에서 유도한 값 ────────────────────────────────────
+    // 센서에서 유도한 값
     int getSpeed() const
     {
         return speedKmh;
     }
-    /** WarningTask가 판단한 과속 경고 상태. */
+    // WarningTask가 판단한 과속 경고 상태
     bool isOverspeedWarning() const
     {
         return overspeedWarning;
@@ -91,7 +92,7 @@ public:
         return potRaw;
     }
 
-    /** 게이지의 최대 속도. */
+    // 게이지의 최대 속도
     static const int MAX_SPEED = APP_MAX_SPEED_KMH;
 
 protected:
