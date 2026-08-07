@@ -48,6 +48,16 @@ typedef struct
 #define SDRAM_TIMEOUT           ((uint32_t)0xFFFF)
 #define APP_TURN_AUTO_CANCEL_MS	5000U
 
+#define APP_HEALTH_SENSOR_BIT		(1UL << 0)
+#define APP_HEALTH_CONTROL_BIT		(1UL << 1)
+#define APP_HEALTH_WARNING_BIT		(1UL << 2)
+#define APP_HEALTH_REQUIRED_FLAGS   \
+      (APP_HEALTH_SENSOR_BIT  |     \
+       APP_HEALTH_CONTROL_BIT |     \
+       APP_HEALTH_WARNING_BIT)
+#define APP_HEALTH_WAIT_MS			1000U
+#define APP_HEALTH_TEST_DROP_SENSOR 0
+
 /**
   * @brief  FMC SDRAM Mode definition register defines
   */
@@ -81,6 +91,8 @@ CRC_HandleTypeDef hcrc;
 DMA2D_HandleTypeDef hdma2d;
 
 I2C_HandleTypeDef hi2c3;
+
+IWDG_HandleTypeDef hiwdg;
 
 LTDC_HandleTypeDef hltdc;
 
@@ -132,6 +144,13 @@ const osThreadAttr_t warningTask_attributes = {
   .stack_size = 384 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
+/* Definitions for healthTask */
+osThreadId_t healthTaskHandle;
+const osThreadAttr_t healthTask_attributes = {
+  .name = "healthTask",
+  .stack_size = 384 * 4,
+  .priority = (osPriority_t) osPriorityHigh,
+};
 /* Definitions for sensorQueue */
 osMessageQueueId_t sensorQueueHandle;
 const osMessageQueueAttr_t sensorQueue_attributes = {
@@ -172,6 +191,11 @@ osSemaphoreId_t adcSemHandle;
 const osSemaphoreAttr_t adcSem_attributes = {
   .name = "adcSem"
 };
+/* Definitions for healthEvent */
+osEventFlagsId_t healthEventHandle;
+const osEventFlagsAttr_t healthEvent_attributes = {
+  .name = "healthEvent"
+};
 /* USER CODE BEGIN PV */
 /* ADC1 이 DMA 로 채우는 버퍼. 변환 순서(Rank)와 인덱스가 같다.
  *   [0] Rank1 = ADC_CHANNEL_5  = PA5 (조도)
@@ -199,12 +223,14 @@ static void MX_LTDC_Init(void);
 static void MX_DMA2D_Init(void);
 static void MX_USART1_UART_Init(void);
 static void MX_ADC1_Init(void);
+static void MX_IWDG_Init(void);
 void StartDefaultTask(void *argument);
 extern void TouchGFX_Task(void *argument);
 extern void StartSensorTask(void *argument);
 extern void StartControlTask(void *argument);
 extern void StartLoggerTask(void *argument);
 void StartWarningTask(void *argument);
+void StartHealthTask(void *argument);
 void TurnCancelTimerCallback(void *argument);
 
 /* USER CODE BEGIN PFP */
@@ -297,6 +323,7 @@ int main(void)
   MX_DMA2D_Init();
   MX_USART1_UART_Init();
   MX_ADC1_Init();
+  MX_IWDG_Init();
   MX_TouchGFX_Init();
   /* Call PreOsInit function */
   MX_TouchGFX_PreOSInit();
@@ -378,18 +405,28 @@ int main(void)
   /* creation of warningTask */
   warningTaskHandle = osThreadNew(StartWarningTask, NULL, &warningTask_attributes);
 
+  /* creation of healthTask */
+  healthTaskHandle = osThreadNew(StartHealthTask, NULL, &healthTask_attributes);
+
   /* USER CODE BEGIN RTOS_THREADS */
 
   if (defaultTaskHandle == NULL || GUI_TaskHandle == NULL ||
       sensorTaskHandle == NULL || controlTaskHandle == NULL ||
-      loggerTaskHandle == NULL || warningTaskHandle == NULL)
+      loggerTaskHandle == NULL || warningTaskHandle == NULL ||
+	  healthTaskHandle == NULL)
   {
     Error_Handler();
   }
   /* USER CODE END RTOS_THREADS */
 
+  /* creation of healthEvent */
+  healthEventHandle = osEventFlagsNew(&healthEvent_attributes);
+
   /* USER CODE BEGIN RTOS_EVENTS */
   /* add events, ... */
+  if (healthEventHandle == NULL) {
+	  Error_Handler();
+  }
   /* USER CODE END RTOS_EVENTS */
 
   /* Start scheduler */
@@ -425,8 +462,9 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_LSI|RCC_OSCILLATORTYPE_HSE;
   RCC_OscInitStruct.HSEState = RCC_HSE_ON;
+  RCC_OscInitStruct.LSIState = RCC_LSI_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
   RCC_OscInitStruct.PLL.PLLM = 8;
@@ -622,6 +660,34 @@ static void MX_I2C3_Init(void)
   /* USER CODE BEGIN I2C3_Init 2 */
 
   /* USER CODE END I2C3_Init 2 */
+
+}
+
+/**
+  * @brief IWDG Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_IWDG_Init(void)
+{
+
+  /* USER CODE BEGIN IWDG_Init 0 */
+
+  /* USER CODE END IWDG_Init 0 */
+
+  /* USER CODE BEGIN IWDG_Init 1 */
+
+  /* USER CODE END IWDG_Init 1 */
+  hiwdg.Instance = IWDG;
+  hiwdg.Init.Prescaler = IWDG_PRESCALER_64;
+  hiwdg.Init.Reload = 2499;
+  if (HAL_IWDG_Init(&hiwdg) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN IWDG_Init 2 */
+
+  /* USER CODE END IWDG_Init 2 */
 
 }
 
@@ -1015,7 +1081,9 @@ void StartSensorTask(void *argument)
         d.rpmPercent = (pot * 100) / APP_ADC_MAX_VALUE;
 
         PutLatestSensor(&d);
-
+#if	!APP_HEALTH_TEST_DROP_SENSOR
+        osEventFlagsSet(healthEventHandle, APP_HEALTH_SENSOR_BIT);
+#endif
         if (osMutexAcquire(statsMutexHandle, 10) == osOK)
         {
           if (sensorStats.sampleCount == 0)
@@ -1219,6 +1287,7 @@ void StartControlTask(void *argument)
     }
 
     PutLatestWarningState(&state);
+    osEventFlagsSet(healthEventHandle, APP_HEALTH_CONTROL_BIT);
   }
 }
 
@@ -1661,9 +1730,54 @@ void StartWarningTask(void *argument)
 			  previousWarning = warningActive;
 		  }
 		  PutLatestState(&state);
+		  osEventFlagsSet(healthEventHandle, APP_HEALTH_WARNING_BIT);
 	  }
   }
   /* USER CODE END StartWarningTask */
+}
+
+/* USER CODE BEGIN Header_StartHealthTask */
+/**
+* @brief Function implementing the healthTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartHealthTask */
+void StartHealthTask(void *argument)
+{
+  /* USER CODE BEGIN StartHealthTask */
+	const uint32_t waitTicks = (APP_HEALTH_WAIT_MS * osKernelGetTickFreq() + 999U) / 1000U;
+	UNUSED(argument);
+
+	for(;;)
+	{
+		uint32_t flags = osEventFlagsWait(healthEventHandle, APP_HEALTH_REQUIRED_FLAGS, osFlagsWaitAll, waitTicks);
+
+		if((flags & osFlagsError) == 0U && (flags & APP_HEALTH_REQUIRED_FLAGS) == APP_HEALTH_REQUIRED_FLAGS)
+		{
+			// 모두 정상일 때만 워치독 제한시간을 다시 5초로 갱신
+			if(HAL_IWDG_Refresh(&hiwdg) != HAL_OK)
+			{
+				Error_Handler();
+			}
+		}
+		else
+		{
+			uint32_t seen = osEventFlagsGet(healthEventHandle);
+
+			if((seen & osFlagsError) != 0U)
+			{
+				seen = 0U;
+			}
+
+			uint32_t missing = APP_HEALTH_REQUIRED_FLAGS & ~seen;
+
+			// 남은 비트를 제거하고 모든 task가 다시 신호를 보냄
+			osEventFlagsClear(healthEventHandle, APP_HEALTH_REQUIRED_FLAGS);
+			appLog("[health] missing flags = 0x%02lx\n", (unsigned long)missing);
+		}
+	}
+  /* USER CODE END StartHealthTask */
 }
 
 /* TurnCancelTimerCallback function */
