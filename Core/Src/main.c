@@ -197,16 +197,8 @@ const osEventFlagsAttr_t healthEvent_attributes = {
   .name = "healthEvent"
 };
 /* USER CODE BEGIN PV */
-/* ADC1 이 DMA 로 채우는 버퍼. 변환 순서(Rank)와 인덱스가 같다.
- *   [0] Rank1 = ADC_CHANNEL_5  = PA5 (조도)
- *   [1] Rank2 = ADC_CHANNEL_14 = PC4 (가변저항)
- * DMA(하드웨어)가 쓰고 SensorTask 가 읽으므로 volatile 이어야 한다.
- * 16비트 값 하나 읽는 것은 Cortex-M4 에서 원자적이라 락은 필요 없다. */
 volatile uint16_t adcBuf[2];
 
-/* 애플리케이션 RTOS 객체. CubeMX 재생성 시 유지되는 USER CODE 영역이다. */
-
-/* SensorTask와 LoggerTask가 공유하며 statsMutex로 보호한다. */
 static SensorStats sensorStats;
 
 /* USER CODE END PV */
@@ -331,7 +323,6 @@ int main(void)
 
   printf("HELLO, STM32!\n");
 
-  /* ADC 변환은 SensorTask가 시작 */
   /* USER CODE END 2 */
 
   /* Init scheduler */
@@ -968,7 +959,6 @@ static void MX_GPIO_Init(void)
 
 /* USER CODE BEGIN 4 */
 
-/* ADC 완료 ISR은 처리 대신 SensorTask를 깨우기만 한다. */
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc)
 {
   if (hadc->Instance == ADC1 && adcSemHandle != NULL)
@@ -981,7 +971,6 @@ static void PutLatestSensor(const SensorData* data)
 {
   SensorData discarded;
 
-  // 기존 값을 버리고 최신 값으로
   if (osMessageQueuePut(sensorQueueHandle, data, 0U, 0U) != osOK)
   {
     osMessageQueueGet(sensorQueueHandle, &discarded, NULL, 0U);
@@ -993,7 +982,6 @@ static void PutLatestState(const AppState* state)
 {
   AppState discarded;
 
-  // 기존 값을 버리고 최신 값으로
   if (osMessageQueuePut(stateQueueHandle, state, 0U, 0U) != osOK)
   {
     osMessageQueueGet(stateQueueHandle, &discarded, NULL, 0U);
@@ -1005,7 +993,6 @@ static void PutLatestWarningState(const AppState* state)
 {
 	AppState discarded;
 
-	// 기존 값을 버리고 최신 값으로
 	if(osMessageQueuePut(warningQueueHandle, state, 0U, 0U) != osOK)
 	{
 		osMessageQueueGet(warningQueueHandle, &discarded, NULL, 0U);
@@ -1127,7 +1114,6 @@ void StartSensorTask(void *argument)
     }
     else
     {
-      /* ADC 타임아웃 등으로 주기를 넘기면 현재 시각부터 다시 맞춘다. */
       nextSampleTick = now;
     }
   }
@@ -1671,13 +1657,6 @@ void LCD_Delay(uint32_t Delay)
 void StartDefaultTask(void *argument)
 {
   /* USER CODE BEGIN 5 */
-  /*
-   * 생존 표시등. 보드의 빨간 LED(LD4)를 1Hz 로 점멸시킨다.
-   * 화면이 멈췄을 때 시스템 전체가 죽은 것인지 GUI 만 막힌 것인지 구분된다.
-   *
-   * 스택이 128워드(512B)뿐이라 여기서 printf 계열을 부르면 넘친다.
-   * 로그가 필요하면 appLog 를 쓰되, 그때는 스택도 같이 키워야 한다.
-   */
   for(;;)
   {
     HAL_GPIO_TogglePin(LD4_GPIO_Port, LD4_Pin);
@@ -1755,7 +1734,6 @@ void StartHealthTask(void *argument)
 
 		if((flags & osFlagsError) == 0U && (flags & APP_HEALTH_REQUIRED_FLAGS) == APP_HEALTH_REQUIRED_FLAGS)
 		{
-			// 모두 정상일 때만 워치독 제한시간을 다시 5초로 갱신
 			if(HAL_IWDG_Refresh(&hiwdg) != HAL_OK)
 			{
 				Error_Handler();
@@ -1772,7 +1750,6 @@ void StartHealthTask(void *argument)
 
 			uint32_t missing = APP_HEALTH_REQUIRED_FLAGS & ~seen;
 
-			// 남은 비트를 제거하고 모든 task가 다시 신호를 보냄
 			osEventFlagsClear(healthEventHandle, APP_HEALTH_REQUIRED_FLAGS);
 			appLog("[health] missing flags = 0x%02lx\n", (unsigned long)missing);
 		}
