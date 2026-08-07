@@ -4,8 +4,8 @@
 #define APP_ADC_MAX_VALUE          4095
 #define APP_MAX_SPEED_KMH          180
 
-#define APP_LIGHT_ON_THRESHOLD     2750
-#define APP_LIGHT_OFF_THRESHOLD    3000
+#define APP_LIGHT_ON_THRESHOLD     3200
+#define APP_LIGHT_OFF_THRESHOLD    3400
 
 #define APP_BLINK_PERIOD_MS        500U
 #define APP_SENSOR_PERIOD_MS       20U
