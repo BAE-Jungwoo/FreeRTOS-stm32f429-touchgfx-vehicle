@@ -27,12 +27,12 @@ public:
 
     virtual ~InfoPresenter() {}
 
-    /** 가변저항 ADC 원시값 */
+    /** 가변저항 ADC 값 (1/8 저역 통과 필터 적용) */
     int getPotRaw() const
     {
         return model->getPotRaw();
     }
-    /** LDR ADC 원시값 */
+    /** LDR ADC 값 (1/8 저역 통과 필터 적용) */
     int getLdrRaw() const
     {
         return model->getAmbientRaw();

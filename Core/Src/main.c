@@ -230,6 +230,8 @@ static void appLog(const char* fmt, ...);
 static void PutLatestSensor(const SensorData* data);
 static void PutLatestState(const AppState* state);
 static void PutLatestWarningState(const AppState* state);
+static void LogResetCause(void);
+static void LogStackSpace(void);
 
 static void BSP_SDRAM_Initialization_Sequence(SDRAM_HandleTypeDef *hsdram, FMC_SDRAM_CommandTypeDef *Command);
 
@@ -322,6 +324,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
 
   printf("HELLO, STM32!\n");
+  LogResetCause();
 
   /* USER CODE END 2 */
 
@@ -1037,6 +1040,58 @@ static void appLog(const char* fmt, ...)
   osMessageQueuePut(logQueueHandle, &m, 0, 0);
 }
 
+/* 직전 리셋 원인을 출력하고 플래그를 지운다. 전원 투입 시에는 POR/BOR/PIN이 함께 켜지므로 앞 순서가 우선한다. */
+static void LogResetCause(void)
+{
+  const char* cause = "unknown";
+
+  if (__HAL_RCC_GET_FLAG(RCC_FLAG_IWDGRST) != RESET)
+  {
+    cause = "IWDG";
+  }
+  else if (__HAL_RCC_GET_FLAG(RCC_FLAG_WWDGRST) != RESET)
+  {
+    cause = "WWDG";
+  }
+  else if (__HAL_RCC_GET_FLAG(RCC_FLAG_SFTRST) != RESET)
+  {
+    cause = "software";
+  }
+  else if (__HAL_RCC_GET_FLAG(RCC_FLAG_LPWRRST) != RESET)
+  {
+    cause = "low-power";
+  }
+  else if (__HAL_RCC_GET_FLAG(RCC_FLAG_PORRST) != RESET)
+  {
+    cause = "power-on";
+  }
+  else if (__HAL_RCC_GET_FLAG(RCC_FLAG_BORRST) != RESET)
+  {
+    cause = "brown-out";
+  }
+  else if (__HAL_RCC_GET_FLAG(RCC_FLAG_PINRST) != RESET)
+  {
+    cause = "NRST pin";
+  }
+
+  printf("[boot] reset cause = %s\n", cause);
+  __HAL_RCC_CLEAR_RESET_FLAGS();
+}
+
+/* 태스크별 스택 최저 여유량(byte)을 출력한다. 0에 가까우면 스택을 늘려야 한다. */
+static void LogStackSpace(void)
+{
+  printf("[stack] free bytes gui=%lu sensor=%lu control=%lu warning=%lu\n",
+         (unsigned long)osThreadGetStackSpace(GUI_TaskHandle),
+         (unsigned long)osThreadGetStackSpace(sensorTaskHandle),
+         (unsigned long)osThreadGetStackSpace(controlTaskHandle),
+         (unsigned long)osThreadGetStackSpace(warningTaskHandle));
+  printf("[stack] free bytes health=%lu logger=%lu default=%lu\n",
+         (unsigned long)osThreadGetStackSpace(healthTaskHandle),
+         (unsigned long)osThreadGetStackSpace(loggerTaskHandle),
+         (unsigned long)osThreadGetStackSpace(defaultTaskHandle));
+}
+
 void StartSensorTask(void *argument)
 {
   const int SMOOTH_SHIFT = 3;
@@ -1306,6 +1361,8 @@ void StartLoggerTask(void *argument)
                (long)s.minAmbient, (long)s.maxAmbient,
                (unsigned long)s.sampleCount);
       }
+
+      LogStackSpace();
     }
   }
 }

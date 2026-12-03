@@ -18,7 +18,7 @@ public:
     /** 값이 계속 갱신되도록 매 틱 Model 을 다시 읽는다. */
     virtual void handleTickEvent();
 
-    /** 두 센서의 ADC 원시값을 그대로 표시한다. 배선/스케일링 확인용. */
+    /** 두 센서의 필터 적용 ADC 값을 표시한다. 배선/스케일링 확인용. */
     void setRawValues(int pot, int ldr);
 
 protected:

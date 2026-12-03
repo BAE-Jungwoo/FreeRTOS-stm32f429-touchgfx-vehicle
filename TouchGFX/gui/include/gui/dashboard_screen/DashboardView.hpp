@@ -30,7 +30,7 @@ public:
     /** RPM 막대 갱신. 0 ~ 100 (%) */
     void setRpmPercent(int percent);
 
-    /** 조도 막대 + 수치 갱신. raw 는 12비트 ADC 값 (0 ~ 4095) */
+    /** 조도 막대 + 수치 갱신. raw 는 필터를 거친 12비트 ADC 값 (0 ~ 4095) */
     void setAmbient(int raw);
 
     /** 상단 표시등. mode 는 글자로, on 은 색으로 나타낸다. */

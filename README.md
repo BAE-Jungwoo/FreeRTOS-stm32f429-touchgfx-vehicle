@@ -9,9 +9,9 @@ STM32F429I-DISCO 보드와 TouchGFX로 구현한 차량용 디지털 대시보�
 - 조도 센서 기반 자동 헤드라이트와 `AUTO → ON → OFF` 수동 모드 전환
 - 좌·우 방향지시등의 상호 배타적 제어, 500ms 간격 점멸, 5초 자동 해제
 - 좌·우 램프를 동시에 점멸하는 비상등 제어
-- 센서 원시값을 확인할 수 있는 별도의 모니터 화면
+- 필터를 거친 센서 ADC 값(0~4095)을 확인하는 별도의 모니터 화면
 - ADC DMA, 메시지 큐, 세마포어, 뮤텍스, 소프트웨어 타이머를 활용한 FreeRTOS 기반 처리
-- `SensorTask`, `ControlTask`, `WarningTask` 상태 감시 및 IWDG 기반 복구
+- `SensorTask`, `ControlTask`, `WarningTask` 상태 감시 및 IWDG 기반 재시작
 - 큐 기반 USART1 로그와 보드 LED 생존 신호 제공
 - 실제 보드와 TouchGFX 시뮬레이터 모두 지원
 
@@ -58,15 +58,17 @@ ADC1은 두 채널을 스캔하고 DMA2 Stream 0으로 값을 전달합니다. �
 | `WarningTask` | Normal | 과속 히스테리시스를 적용하고 최종 GUI 상태 생성 |
 | `GUI_Task` | Normal | TouchGFX MVP 모델의 최신 상태를 화면에 반영 |
 | `defaultTask` | Normal | LD4 생존 LED 토글 |
-| `LoggerTask` | Low | ADC 오류, 과속 상태 변경, 태스크 누락, 5초 주기 조도 통계를 USART1로 출력 |
+| `LoggerTask` | Low | ADC 오류, 과속 상태 변경, 태스크 누락, 5초 주기 조도 통계와 태스크별 스택 여유량을 USART1로 출력 |
 
 센서·경고·GUI 상태 큐는 길이 1의 최신값 큐로 운용해 오래된 데이터가 누적되지 않게 합니다. GUI 명령은 길이 16의 별도 큐로 전달되며, TouchGFX 모델은 큐가 일시적으로 가득 찬 경우 최대 8개의 명령을 로컬에 보관했다가 다시 전송합니다. ADC 완료는 바이너리 세마포어로 알리고, 조도 통계는 뮤텍스로 보호하며, 방향지시등 자동 해제에는 일회성 소프트웨어 타이머를 사용합니다.
 
-## 상태 감시와 복구
+## 상태 감시와 재시작
 
 `SensorTask`, `ControlTask`, `WarningTask`는 정상 처리 시 각자의 이벤트 플래그를 설정합니다. `HealthTask`는 세 플래그가 모두 확인된 경우에만 IWDG를 갱신하고, 누락된 플래그가 있으면 비트 마스크를 USART1에 기록합니다. IWDG는 32kHz LSI, 64분주, reload 2499 설정으로 약 5초의 제한시간을 사용하므로 주요 처리 흐름이 멈추면 MCU가 자동으로 재시작됩니다.
 
-FreeRTOS의 동적 메모리 할당 실패와 태스크 스택 오버플로 훅도 `Error_Handler()`로 연결되어 있습니다.
+FreeRTOS의 동적 메모리 할당 실패와 태스크 스택 오버플로 훅도 `Error_Handler()`로 연결되어 있습니다. `Error_Handler()`는 인터럽트를 끄고 멈추므로 IWDG 제한시간이 지나면 MCU가 재시작됩니다.
+
+부팅 시 `[boot] reset cause = ...` 로그로 직전 리셋 원인(IWDG, power-on, NRST pin 등)을 출력하므로 워치독에 의한 재시작인지 확인할 수 있습니다. 또한 `LoggerTask`가 5초마다 `[stack] free bytes ...` 로그로 각 태스크의 스택 최저 여유량을 출력합니다.
 
 ## 개발 환경
 
