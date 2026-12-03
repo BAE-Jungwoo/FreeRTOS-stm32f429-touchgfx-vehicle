@@ -146,7 +146,7 @@ void DashboardView::setSpeed(int kmh)
     speedValue.invalidate();
 
     colortype arcColor;
-    if (kmh <= 90)
+    if (kmh <= APP_GAUGE_CAUTION_KMH)
     {
         arcColor = Color::getColorFromRGB(0, 229, 255);
     }

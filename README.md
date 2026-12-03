@@ -70,6 +70,8 @@ FreeRTOS의 동적 메모리 할당 실패와 태스크 스택 오버플로 훅�
 
 부팅 시 `[boot] reset cause = ...` 로그로 직전 리셋 원인(IWDG, power-on, NRST pin 등)을 출력하므로 워치독에 의한 재시작인지 확인할 수 있습니다. 또한 `LoggerTask`가 5초마다 `[stack] free bytes ...` 로그로 각 태스크의 스택 최저 여유량을 출력합니다.
 
+고장 주입 시험은 `main.c`의 `APP_HEALTH_TEST_DROP_MASK`에 끊을 태스크의 비트(`APP_HEALTH_SENSOR_BIT`, `APP_HEALTH_CONTROL_BIT`, `APP_HEALTH_WARNING_BIT`)를 넣어 빌드합니다. 해당 태스크 신호가 빠지면 `HealthTask`가 IWDG를 갱신하지 않아 약 5초 뒤 MCU가 재시작됩니다. 평소에는 `0U`로 둡니다.
+
 ## 개발 환경
 
 - STM32CubeIDE

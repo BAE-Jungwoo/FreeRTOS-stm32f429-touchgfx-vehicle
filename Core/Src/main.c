@@ -26,6 +26,7 @@
 /* USER CODE BEGIN Includes */
 #include "Components/ili9341/ili9341.h"
 #include "gui/common/AppConfig.h"
+#include "queue.h"
 #include <stdio.h>
 #include <stdarg.h>
 /* USER CODE END Includes */
@@ -46,17 +47,18 @@ typedef struct
 /* USER CODE BEGIN PD */
 #define REFRESH_COUNT           ((uint32_t)1386)   /* SDRAM refresh counter */
 #define SDRAM_TIMEOUT           ((uint32_t)0xFFFF)
-#define APP_TURN_AUTO_CANCEL_MS	5000U
+#define APP_TURN_AUTO_CANCEL_MS     5000U
 
-#define APP_HEALTH_SENSOR_BIT		(1UL << 0)
-#define APP_HEALTH_CONTROL_BIT		(1UL << 1)
-#define APP_HEALTH_WARNING_BIT		(1UL << 2)
+#define APP_HEALTH_SENSOR_BIT       (1UL << 0)
+#define APP_HEALTH_CONTROL_BIT      (1UL << 1)
+#define APP_HEALTH_WARNING_BIT      (1UL << 2)
 #define APP_HEALTH_REQUIRED_FLAGS   \
       (APP_HEALTH_SENSOR_BIT  |     \
        APP_HEALTH_CONTROL_BIT |     \
        APP_HEALTH_WARNING_BIT)
-#define APP_HEALTH_WAIT_MS			1000U
-#define APP_HEALTH_TEST_DROP_SENSOR 0
+#define APP_HEALTH_WAIT_MS          1000U
+/* 고장 주입 시험용. 여기에 넣은 비트(예: APP_HEALTH_SENSOR_BIT)의 태스크 신호를 보내지 않는다. 0U면 정상 동작 */
+#define APP_HEALTH_TEST_DROP_MASK   0U
 
 /**
   * @brief  FMC SDRAM Mode definition register defines
@@ -227,9 +229,10 @@ void TurnCancelTimerCallback(void *argument);
 
 /* USER CODE BEGIN PFP */
 static void appLog(const char* fmt, ...);
-static void PutLatestSensor(const SensorData* data);
-static void PutLatestState(const AppState* state);
-static void PutLatestWarningState(const AppState* state);
+static void PutLatest(osMessageQueueId_t queue, const void* item);
+static void ReportHealth(uint32_t bit);
+static void ToggleTurnSignal(AppState* state, uint8_t direction,
+                             uint32_t* lastBlinkTick, uint32_t cancelTicks);
 static void LogResetCause(void);
 static void LogStackSpace(void);
 
@@ -407,7 +410,7 @@ int main(void)
   if (defaultTaskHandle == NULL || GUI_TaskHandle == NULL ||
       sensorTaskHandle == NULL || controlTaskHandle == NULL ||
       loggerTaskHandle == NULL || warningTaskHandle == NULL ||
-	  healthTaskHandle == NULL)
+      healthTaskHandle == NULL)
   {
     Error_Handler();
   }
@@ -419,7 +422,7 @@ int main(void)
   /* USER CODE BEGIN RTOS_EVENTS */
   /* add events, ... */
   if (healthEventHandle == NULL) {
-	  Error_Handler();
+    Error_Handler();
   }
   /* USER CODE END RTOS_EVENTS */
 
@@ -970,37 +973,19 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc)
   }
 }
 
-static void PutLatestSensor(const SensorData* data)
+/* 길이 1 큐에 최신값을 덮어쓴다. 수신 측은 항상 가장 최근 값만 받는다. */
+static void PutLatest(osMessageQueueId_t queue, const void* item)
 {
-  SensorData discarded;
-
-  if (osMessageQueuePut(sensorQueueHandle, data, 0U, 0U) != osOK)
-  {
-    osMessageQueueGet(sensorQueueHandle, &discarded, NULL, 0U);
-    osMessageQueuePut(sensorQueueHandle, data, 0U, 0U);
-  }
+  (void)xQueueOverwrite((QueueHandle_t)queue, item);
 }
 
-static void PutLatestState(const AppState* state)
+/* HealthTask에 이 태스크가 정상 동작했음을 알린다. 고장 주입 마스크에 든 비트는 보내지 않는다. */
+static void ReportHealth(uint32_t bit)
 {
-  AppState discarded;
-
-  if (osMessageQueuePut(stateQueueHandle, state, 0U, 0U) != osOK)
+  if ((APP_HEALTH_TEST_DROP_MASK & bit) == 0U)
   {
-    osMessageQueueGet(stateQueueHandle, &discarded, NULL, 0U);
-    osMessageQueuePut(stateQueueHandle, state, 0U, 0U);
+    osEventFlagsSet(healthEventHandle, bit);
   }
-}
-
-static void PutLatestWarningState(const AppState* state)
-{
-	AppState discarded;
-
-	if(osMessageQueuePut(warningQueueHandle, state, 0U, 0U) != osOK)
-	{
-		osMessageQueueGet(warningQueueHandle, &discarded, NULL, 0U);
-		osMessageQueuePut(warningQueueHandle, state, 0U, 0U);
-	}
 }
 
 uint8_t App_PostCommand(AppCommand command)
@@ -1010,7 +995,7 @@ uint8_t App_PostCommand(AppCommand command)
     return 0U;
   }
 
-  return osMessageQueuePut(commandQueueHandle, &command, 1U, 0U) == osOK;
+  return osMessageQueuePut(commandQueueHandle, &command, 0U, 0U) == osOK;
 }
 
 uint8_t App_ReadState(AppState* state)
@@ -1021,6 +1006,11 @@ uint8_t App_ReadState(AppState* state)
   }
 
   return osMessageQueueGet(stateQueueHandle, state, NULL, 0U) == osOK;
+}
+
+void App_ReportDroppedCommand(AppCommand command)
+{
+  appLog("GUI command dropped: %u\n", (unsigned)command);
 }
 
 static void appLog(const char* fmt, ...)
@@ -1122,10 +1112,8 @@ void StartSensorTask(void *argument)
         d.speedKmh   = (pot * APP_MAX_SPEED_KMH) / APP_ADC_MAX_VALUE;
         d.rpmPercent = (pot * 100) / APP_ADC_MAX_VALUE;
 
-        PutLatestSensor(&d);
-#if	!APP_HEALTH_TEST_DROP_SENSOR
-        osEventFlagsSet(healthEventHandle, APP_HEALTH_SENSOR_BIT);
-#endif
+        PutLatest(sensorQueueHandle, &d);
+        ReportHealth(APP_HEALTH_SENSOR_BIT);
         if (osMutexAcquire(statsMutexHandle, 10) == osOK)
         {
           if (sensorStats.sampleCount == 0)
@@ -1174,6 +1162,24 @@ void StartSensorTask(void *argument)
   }
 }
 
+/* 좌/우 방향지시등을 켜거나 끈다. 켜면 자동 해제 타이머를 다시 시작한다. */
+static void ToggleTurnSignal(AppState* state, uint8_t direction,
+                             uint32_t* lastBlinkTick, uint32_t cancelTicks)
+{
+  state->turnSignal = (state->turnSignal == direction) ? APP_TURN_NONE : direction;
+  state->blinkOn = 1U;
+  *lastBlinkTick = osKernelGetTickCount();
+
+  if (state->turnSignal == APP_TURN_NONE)
+  {
+    (void)osTimerStop(turnCancelTimerHandle);
+  }
+  else if (osTimerStart(turnCancelTimerHandle, cancelTicks) != osOK)
+  {
+    appLog("Turn timer start failed\n");
+  }
+}
+
 void StartControlTask(void *argument)
 {
   AppState state = {
@@ -1185,7 +1191,7 @@ void StartControlTask(void *argument)
     .headlightOn = 0,
     .turnSignal = APP_TURN_NONE,
     .blinkOn = 1,
-	.overspeedWarning = 0U,
+    .overspeedWarning = 0U,
   };
   uint8_t autoLightOn = 0U;
   uint8_t lastHeadlight = 0xFFU;
@@ -1193,6 +1199,7 @@ void StartControlTask(void *argument)
   uint8_t lastRight = 0xFFU;
   uint32_t lastBlinkTick = osKernelGetTickCount();
   const uint32_t turnCancelTicks = (APP_TURN_AUTO_CANCEL_MS * osKernelGetTickFreq() + 999U) / 1000U;
+  const uint32_t blinkPeriodTicks = (APP_BLINK_PERIOD_MS * osKernelGetTickFreq() + 999U) / 1000U;
 
   UNUSED(argument);
 
@@ -1207,59 +1214,36 @@ void StartControlTask(void *argument)
       {
         state.headlightMode = (state.headlightMode + 1U) % 3U;
       }
-      else if ((command == APP_CMD_TURN_LEFT || command == APP_CMD_TURN_RIGHT) && state.turnSignal == APP_TURN_HAZARD)
+      else if ((command == APP_CMD_TURN_LEFT || command == APP_CMD_TURN_RIGHT) &&
+               state.turnSignal == APP_TURN_HAZARD)
       {
-    	  continue;
+        continue;
       }
       else if (command == APP_CMD_TURN_LEFT)
       {
-        state.turnSignal = (state.turnSignal == APP_TURN_LEFT)
-                         ? APP_TURN_NONE : APP_TURN_LEFT;
-        state.blinkOn = 1U;
-        lastBlinkTick = osKernelGetTickCount();
-
-        if (state.turnSignal == APP_TURN_NONE) {
-        	(void)osTimerStop(turnCancelTimerHandle);
-        }
-        else {
-        	if (osTimerStart(turnCancelTimerHandle, turnCancelTicks) != osOK) {
-        		appLog("Turn timer start failed\n");
-        	}
-        }
+        ToggleTurnSignal(&state, APP_TURN_LEFT, &lastBlinkTick, turnCancelTicks);
       }
       else if (command == APP_CMD_TURN_RIGHT)
       {
-        state.turnSignal = (state.turnSignal == APP_TURN_RIGHT)
-                         ? APP_TURN_NONE : APP_TURN_RIGHT;
-        state.blinkOn = 1U;
-        lastBlinkTick = osKernelGetTickCount();
-
-        if (state.turnSignal == APP_TURN_NONE) {
-        	(void)osTimerStop(turnCancelTimerHandle);
-		}
-		else {
-			if (osTimerStart(turnCancelTimerHandle, turnCancelTicks) != osOK) {
-				appLog("turn timer start failed\n");
-			}
-		}
+        ToggleTurnSignal(&state, APP_TURN_RIGHT, &lastBlinkTick, turnCancelTicks);
       }
       else if (command == APP_CMD_HAZARD_TOGGLE)
       {
-	    state.turnSignal = (state.turnSignal == APP_TURN_HAZARD)
-						 ? APP_TURN_NONE : APP_TURN_HAZARD;
-		state.blinkOn = 1U;
-		lastBlinkTick = osKernelGetTickCount();
+        state.turnSignal = (state.turnSignal == APP_TURN_HAZARD)
+                         ? APP_TURN_NONE : APP_TURN_HAZARD;
+        state.blinkOn = 1U;
+        lastBlinkTick = osKernelGetTickCount();
 
-		(void)osTimerStop(turnCancelTimerHandle);
+        (void)osTimerStop(turnCancelTimerHandle);
       }
-      else if(command ==  APP_CMD_TURN_CANCEL)
+      else if (command == APP_CMD_TURN_CANCEL)
       {
-    	  if(state.turnSignal == APP_TURN_LEFT ||
-    	     state.turnSignal == APP_TURN_RIGHT)
-    	  {
-    		  state.turnSignal = APP_TURN_NONE;
-    		  state.blinkOn = 1U;
-    	  }
+        if (state.turnSignal == APP_TURN_LEFT ||
+            state.turnSignal == APP_TURN_RIGHT)
+        {
+          state.turnSignal = APP_TURN_NONE;
+          state.blinkOn = 1U;
+        }
       }
     }
 
@@ -1290,10 +1274,10 @@ void StartControlTask(void *argument)
       uint32_t now = osKernelGetTickCount();
       uint32_t elapsed = now - lastBlinkTick;
 
-      if (elapsed >= APP_BLINK_PERIOD_MS)
+      if (elapsed >= blinkPeriodTicks)
       {
-        uint32_t periods = elapsed / APP_BLINK_PERIOD_MS;
-        lastBlinkTick += periods * APP_BLINK_PERIOD_MS;
+        uint32_t periods = elapsed / blinkPeriodTicks;
+        lastBlinkTick += periods * blinkPeriodTicks;
         if ((periods & 1U) != 0U)
         {
           state.blinkOn = !state.blinkOn;
@@ -1327,8 +1311,8 @@ void StartControlTask(void *argument)
       lastRight = rightOn;
     }
 
-    PutLatestWarningState(&state);
-    osEventFlagsSet(healthEventHandle, APP_HEALTH_CONTROL_BIT);
+    PutLatest(warningQueueHandle, &state);
+    ReportHealth(APP_HEALTH_CONTROL_BIT);
   }
 }
 
@@ -1732,42 +1716,42 @@ void StartDefaultTask(void *argument)
 void StartWarningTask(void *argument)
 {
   /* USER CODE BEGIN StartWarningTask */
-	AppState state;
-	uint8_t warningActive = 0U;
-	uint8_t previousWarning = 0U;
+  AppState state;
+  uint8_t warningActive = 0U;
+  uint8_t previousWarning = 0U;
 
-	UNUSED(argument);
+  UNUSED(argument);
   /* Infinite loop */
   for(;;)
   {
-	  if(osMessageQueueGet(warningQueueHandle, &state, NULL, osWaitForever) == osOK)
-	  {
-		  if(!warningActive && state.speedKmh >= APP_OVERSPEED_ON)
-		  {
-			  warningActive = 1U;
-		  }
-		  else if(warningActive && state.speedKmh <= APP_OVERSPEED_OFF)
-		  {
-			  warningActive = 0U;
-		  }
+    if (osMessageQueueGet(warningQueueHandle, &state, NULL, osWaitForever) == osOK)
+    {
+      if (!warningActive && state.speedKmh >= APP_OVERSPEED_ON)
+      {
+        warningActive = 1U;
+      }
+      else if (warningActive && state.speedKmh <= APP_OVERSPEED_OFF)
+      {
+        warningActive = 0U;
+      }
 
-		  state.overspeedWarning = warningActive;
+      state.overspeedWarning = warningActive;
 
-		  if(warningActive != previousWarning)
-		  {
-			  if(warningActive)
-			  {
-				  appLog("Overspeed Warning ON: %d km/h\n", (int)state.speedKmh);
-			  }
-			  else
-			  {
-				  appLog("Overspeed Warning OFF: %d km/h\n", (int)state.speedKmh);
-			  }
-			  previousWarning = warningActive;
-		  }
-		  PutLatestState(&state);
-		  osEventFlagsSet(healthEventHandle, APP_HEALTH_WARNING_BIT);
-	  }
+      if (warningActive != previousWarning)
+      {
+        if (warningActive)
+        {
+          appLog("Overspeed Warning ON: %d km/h\n", (int)state.speedKmh);
+        }
+        else
+        {
+          appLog("Overspeed Warning OFF: %d km/h\n", (int)state.speedKmh);
+        }
+        previousWarning = warningActive;
+      }
+      PutLatest(stateQueueHandle, &state);
+      ReportHealth(APP_HEALTH_WARNING_BIT);
+    }
   }
   /* USER CODE END StartWarningTask */
 }
@@ -1782,35 +1766,35 @@ void StartWarningTask(void *argument)
 void StartHealthTask(void *argument)
 {
   /* USER CODE BEGIN StartHealthTask */
-	const uint32_t waitTicks = (APP_HEALTH_WAIT_MS * osKernelGetTickFreq() + 999U) / 1000U;
-	UNUSED(argument);
+  const uint32_t waitTicks = (APP_HEALTH_WAIT_MS * osKernelGetTickFreq() + 999U) / 1000U;
+  UNUSED(argument);
 
-	for(;;)
-	{
-		uint32_t flags = osEventFlagsWait(healthEventHandle, APP_HEALTH_REQUIRED_FLAGS, osFlagsWaitAll, waitTicks);
+  for(;;)
+  {
+    uint32_t flags = osEventFlagsWait(healthEventHandle, APP_HEALTH_REQUIRED_FLAGS, osFlagsWaitAll, waitTicks);
 
-		if((flags & osFlagsError) == 0U && (flags & APP_HEALTH_REQUIRED_FLAGS) == APP_HEALTH_REQUIRED_FLAGS)
-		{
-			if(HAL_IWDG_Refresh(&hiwdg) != HAL_OK)
-			{
-				Error_Handler();
-			}
-		}
-		else
-		{
-			uint32_t seen = osEventFlagsGet(healthEventHandle);
+    if ((flags & osFlagsError) == 0U && (flags & APP_HEALTH_REQUIRED_FLAGS) == APP_HEALTH_REQUIRED_FLAGS)
+    {
+      if (HAL_IWDG_Refresh(&hiwdg) != HAL_OK)
+      {
+        Error_Handler();
+      }
+    }
+    else
+    {
+      uint32_t seen = osEventFlagsGet(healthEventHandle);
 
-			if((seen & osFlagsError) != 0U)
-			{
-				seen = 0U;
-			}
+      if ((seen & osFlagsError) != 0U)
+      {
+        seen = 0U;
+      }
 
-			uint32_t missing = APP_HEALTH_REQUIRED_FLAGS & ~seen;
+      uint32_t missing = APP_HEALTH_REQUIRED_FLAGS & ~seen;
 
-			osEventFlagsClear(healthEventHandle, APP_HEALTH_REQUIRED_FLAGS);
-			appLog("[health] missing flags = 0x%02lx\n", (unsigned long)missing);
-		}
-	}
+      osEventFlagsClear(healthEventHandle, APP_HEALTH_REQUIRED_FLAGS);
+      appLog("[health] missing flags = 0x%02lx\n", (unsigned long)missing);
+    }
+  }
   /* USER CODE END StartHealthTask */
 }
 
@@ -1818,8 +1802,8 @@ void StartHealthTask(void *argument)
 void TurnCancelTimerCallback(void *argument)
 {
   /* USER CODE BEGIN TurnCancelTimerCallback */
-	UNUSED(argument);
-	(void)App_PostCommand(APP_CMD_TURN_CANCEL);
+  UNUSED(argument);
+  (void)App_PostCommand(APP_CMD_TURN_CANCEL);
   /* USER CODE END TurnCancelTimerCallback */
 }
 

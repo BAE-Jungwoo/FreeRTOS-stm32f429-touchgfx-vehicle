@@ -12,7 +12,8 @@
 #define APP_SIMULATOR_FPS          60U
 #define APP_SIM_BLINK_TICKS        ((APP_BLINK_PERIOD_MS * APP_SIMULATOR_FPS) / 1000U)
 
-#define APP_OVERSPEED_ON		   130
-#define APP_OVERSPEED_OFF		   120
+#define APP_GAUGE_CAUTION_KMH      90
+#define APP_OVERSPEED_ON           130
+#define APP_OVERSPEED_OFF          120
 
 #endif /* APP_CONFIG_H */

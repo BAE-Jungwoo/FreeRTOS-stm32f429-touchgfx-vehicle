@@ -12,7 +12,7 @@ class Model
 {
 public:
     // 헤드라이트 동작 모드
-	// AUTO 일 때만 조도 센서가 판단
+    // AUTO 일 때만 조도 센서가 판단
     enum HeadlightMode
     {
         HEADLIGHT_AUTO = 0,

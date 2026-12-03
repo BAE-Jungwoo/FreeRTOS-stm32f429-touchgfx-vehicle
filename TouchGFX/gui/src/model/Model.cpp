@@ -133,6 +133,10 @@ void Model::postCommand(uint8_t command)
         pendingCommands[tail] = command;
         ++pendingCommandCount;
     }
+    else
+    {
+        App_ReportDroppedCommand(static_cast<AppCommand>(command));
+    }
 }
 
 void Model::retryPendingCommands()
