@@ -299,7 +299,8 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-
+  /* 디버거 중단점에서 멈춘 동안에는 IWDG 카운터도 멈춘다. 디버거 없이 실행할 때는 영향이 없다. */
+  __HAL_DBGMCU_FREEZE_IWDG();
   /* USER CODE END Init */
 
   /* Configure the system clock */
