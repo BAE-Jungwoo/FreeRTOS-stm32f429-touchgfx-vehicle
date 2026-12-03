@@ -38,6 +38,25 @@ CFLAGS = ['-std=gnu11', '-O0', '-w', '-DUSE_HAL_DRIVER', '-DSTM32F429xx']
 KNOWN_LOG_RENAMES = [('LOG "turn timer start failed"', 'LOG "Turn timer start failed"')]
 
 MODES = ['control', 'warning', 'health', 'sensor']
+FIXED_MODES = ['stale', 'normal']
+
+# 의도한 동작 변경(2번 묶음 A): 켠 지 5초가 안 된 방향지시등에 온 취소 명령은 무시한다.
+# 기준 커밋들은 이 명령으로 지시등을 껐으므로 기록이 이 로그 줄에서 갈라진다.
+STALE_LOG = 'LOG "Stale turn cancel ignored"'
+TIMER_START_RE = re.compile(r'^\s*(\d+) TIMER_START ticks=(\d+)$')
+
+
+def check_stale_point(new_lines, idx):
+    """갈라진 줄이 늦은 취소 무시이고, 실제로 마지막 타이머 시작 뒤 5초가 안 지났는지 기록만으로 확인한다."""
+    line = new_lines[idx]
+    if not line.endswith(STALE_LOG):
+        return False
+    at = int(line.split()[0])
+    for prev in reversed(new_lines[:idx]):
+        m = TIMER_START_RE.match(prev)
+        if m:
+            return at - int(m.group(1)) < int(m.group(2))
+    return False
 
 # 일부러 넣는 버그. 시험이 이것들을 잡아내야 의미가 있다.
 MUTANTS = [
@@ -46,8 +65,10 @@ MUTANTS = [
     ('비상등 중 방향지시등 무시 제거',
      '(command == APP_CMD_TURN_LEFT || command == APP_CMD_TURN_RIGHT) &&\n               state.turnSignal == APP_TURN_HAZARD',
      '0'),
-    ('자동 해제 타이머 재시작 누락', '  else if (osTimerStart(turnCancelTimerHandle, cancelTicks) != osOK)',
-     '  else if (0)'),
+    ('자동 해제 타이머 재시작 누락', '  if (osTimerStart(turnCancelTimerHandle, cancelTicks) != osOK)',
+     '  if (0)'),
+    ('늦은 취소 판정 제거', '(osKernelGetTickCount() - turnStartTick) >= turnCancelTicks', '1'),
+    ('켠 시각 기록 누락', '  *turnStartTick = startTick;\n', '\n'),
     ('상태 신호 누락(제어)', '    ReportHealth(APP_HEALTH_CONTROL_BIT);\n', '\n'),
     ('IWDG 갱신 조건 완화', '(flags & osFlagsError) == 0U && ', ''),
     ('센서 필터 비율 변경', 'const int SMOOTH_SHIFT = 3;', 'const int SMOOTH_SHIFT = 2;'),
@@ -141,23 +162,66 @@ def first_diff(a, b):
     return None
 
 
-def compare(old_exe, new_exe, modes, seeds, quiet=False, transform_new=None):
-    """모든 모드와 시드에서 기록이 같으면 None, 다르면 첫 차이를 돌려준다."""
+def compare(old_exe, new_exe, modes, seeds, quiet=False, transform_new=None, allow_stale=False):
+    """모든 모드와 시드에서 기록이 같으면 None, 다르면 첫 차이를 돌려준다.
+
+    allow_stale이면 늦은 취소 무시(의도한 변경) 지점에서 갈라진 시드는 그 앞까지만 비교하고 따로 센다.
+    """
     stats = {}
     for mode in modes:
         lines = 0
+        stale = 0
         for seed in range(seeds):
             a = normalize(execute(old_exe, mode, seed))
             b = execute(new_exe, mode, seed)
             if transform_new:
                 a, b = transform_new(a, b)
             if a != b:
-                return (mode, seed) + first_diff(a, b), stats
+                diff = first_diff(a, b)
+                if allow_stale and check_stale_point(b.splitlines(), diff[0] - 1):
+                    stale += 1
+                    lines += diff[0] - 1
+                    continue
+                return (mode, seed) + diff, stats
             lines += a.count('\n')
-        stats[mode] = lines
+        stats[mode] = (lines, stale)
         if not quiet:
-            print('  %-8s 시드 %d개 일치 (기록 %d줄)' % (mode, seeds, lines))
+            if stale:
+                print('  %-8s 시드 %d개 중 %d개 일치, %d개는 늦은 취소 무시 지점까지 일치 (기록 %d줄)'
+                      % (mode, seeds, seeds - stale, stale, lines))
+            else:
+                print('  %-8s 시드 %d개 일치 (기록 %d줄)' % (mode, seeds, lines))
     return None, stats
+
+
+def gpio_after(lines, tick, pin):
+    """tick 이후 해당 방향지시등 GPIO가 한 번이라도 켜졌는지."""
+    for l in lines:
+        parts = l.split()
+        if len(parts) == 3 and parts[1] == 'GPIO' and int(parts[0]) > tick and parts[2] == pin + '=1':
+            return True
+    return False
+
+
+def check_fixed_scenarios(old_exe, new_exe):
+    """좌측을 켠 뒤 5초 자동 해제 직전에 우측을 누르는 경우(stale)와 좌측만 켜고 기다리는 경우(normal)."""
+    results = []
+    a = execute(old_exe, 'normal', 0)
+    b = execute(new_exe, 'normal', 0)
+    bl = b.splitlines()
+    ok = (a == b and STALE_LOG not in b and 'TIMER_EXPIRE' in b
+          and not gpio_after(bl, 5100, 'LEFT') and not gpio_after(bl, 5100, 'RIGHT'))
+    results.append(('normal', ok, '좌측만 켜면 수정 전과 기록이 같고 5초 뒤 자동으로 꺼짐'))
+
+    al = execute(old_exe, 'stale', 0).splitlines()
+    bl = execute(new_exe, 'stale', 0).splitlines()
+    old_bug = not gpio_after(al, 5100, 'RIGHT')
+    new_keeps = (any(l.endswith(STALE_LOG) for l in bl) and gpio_after(bl, 5100, 'RIGHT')
+                 and not gpio_after(bl, 10100, 'RIGHT'))
+    results.append(('stale', old_bug and new_keeps,
+                    '수정 전은 우측이 바로 꺼짐(%s), 수정 후는 우측이 켜진 뒤 다음 자동 해제(10100)에 꺼짐(%s)'
+                    % ('확인' if old_bug else '아님', '확인' if new_keeps else '아님')))
+    return results
 
 
 def summarize_events(exe, mode, seeds):
@@ -275,7 +339,7 @@ def main():
         old_exe, missing = build(prepare(old_src), 'old', work)
         new_exe, _ = build(prepare(new_src), 'new', work)
         print('  링크용 빈 함수 %d개 (시험 경로에서 호출되지 않는 초기화/드라이버 함수)' % len(missing))
-        result, stats = compare(old_exe, new_exe, MODES, args.seeds)
+        result, stats = compare(old_exe, new_exe, MODES, args.seeds, allow_stale=True)
         if result:
             failed = True
             print('  차이 발견: mode=%s seed=%d line=%d\n    전: %s\n    후: %s' % result)
@@ -283,7 +347,7 @@ def main():
         print('[2] 고장 주입: 기존 DROP_SENSOR=1 vs 새 MASK=APP_HEALTH_SENSOR_BIT')
         old_drop, _ = build(prepare(old_src, 'sensor-old'), 'old_drop', work)
         new_drop, _ = build(prepare(new_src, 'APP_HEALTH_SENSOR_BIT'), 'new_drop', work)
-        result, _ = compare(old_drop, new_drop, MODES, args.seeds)
+        result, _ = compare(old_drop, new_drop, MODES, args.seeds, allow_stale=True)
         if result:
             failed = True
             print('  차이 발견: mode=%s seed=%d line=%d\n    전: %s\n    후: %s' % result)
@@ -296,7 +360,8 @@ def main():
                 a = '\n'.join(l for l in a.splitlines() if not l.endswith(flag)) + '\n'
                 return a, b
 
-            result, _ = compare(old_exe, exe, MODES, args.seeds, quiet=True, transform_new=drop_flag)
+            result, _ = compare(old_exe, exe, MODES, args.seeds, quiet=True, transform_new=drop_flag,
+                                allow_stale=True)
             removed = sum(execute(new_exe, m, s).count(flag) for m in MODES for s in range(5))
             left = sum(execute(exe, m, s).count(flag) for m in MODES for s in range(5))
             if result or left != 0 or removed == 0:
@@ -331,13 +396,19 @@ def main():
         else:
             print('  시드 %d개 일치, 보류 버퍼가 가득 찬 상태의 명령만 DROP 로그 (총 %d회)' % (args.seeds, total_drops))
 
-        print('[5] 시험이 밟은 경로(시드 %d개 합계)' % min(args.seeds, 20))
+        print('[5] 의도한 동작 변경: 자동 해제 직전에 켠 방향지시등')
+        for name, ok, desc in check_fixed_scenarios(old_exe, new_exe):
+            if not ok:
+                failed = True
+            print('  %-6s %s %s' % (name, '통과' if ok else '실패', desc))
+
+        print('[6] 시험이 밟은 경로(시드 %d개 합계)' % min(args.seeds, 20))
         for mode in MODES:
             c = summarize_events(new_exe, mode, min(args.seeds, 20))
             print('  %-8s %s' % (mode, ', '.join('%s=%d' % kv for kv in sorted(c.items()))))
 
         if args.mutants:
-            print('[6] 일부러 넣은 버그를 잡는지 (시드 %d개)' % min(args.seeds, 50))
+            print('[7] 일부러 넣은 버그를 잡는지 (시드 %d개)' % min(args.seeds, 50))
             for title, a, b in MUTANTS:
                 src = prepare(new_src)
                 if src.count(a) != 1:
@@ -345,7 +416,8 @@ def main():
                     print('  %-28s 적용 위치를 찾지 못함 (%d곳)' % (title, src.count(a)))
                     continue
                 exe, _ = build(src.replace(a, b), 'mut', work)
-                result, _ = compare(new_exe, exe, MODES, min(args.seeds, 50), quiet=True)
+                # 늦은 해제는 무작위 입력에서 드물어 고정 시나리오(stale, normal)도 함께 비교한다.
+                result, _ = compare(new_exe, exe, MODES + FIXED_MODES, min(args.seeds, 50), quiet=True)
                 if result:
                     print('  %-28s 잡음 (mode=%s seed=%d line=%d)' % (title, result[0], result[1], result[2]))
                 else:

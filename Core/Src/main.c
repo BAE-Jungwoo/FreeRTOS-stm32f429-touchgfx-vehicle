@@ -231,8 +231,8 @@ void TurnCancelTimerCallback(void *argument);
 static void appLog(const char* fmt, ...);
 static void PutLatest(osMessageQueueId_t queue, const void* item);
 static void ReportHealth(uint32_t bit);
-static void ToggleTurnSignal(AppState* state, uint8_t direction,
-                             uint32_t* lastBlinkTick, uint32_t cancelTicks);
+static void ToggleTurnSignal(AppState* state, uint8_t direction, uint32_t* lastBlinkTick,
+                             uint32_t* turnStartTick, uint32_t cancelTicks);
 static void LogResetCause(void);
 static void LogStackSpace(void);
 
@@ -1162,9 +1162,10 @@ void StartSensorTask(void *argument)
   }
 }
 
-/* 좌/우 방향지시등을 켜거나 끈다. 켜면 자동 해제 타이머를 다시 시작한다. */
-static void ToggleTurnSignal(AppState* state, uint8_t direction,
-                             uint32_t* lastBlinkTick, uint32_t cancelTicks)
+/* 좌/우 방향지시등을 켜거나 끈다. 켜면 자동 해제 타이머를 다시 시작하고, 시작에 성공한 시각을 기억한다.
+   시작에 실패하면 앞서 돌던 타이머가 그대로 남으므로 시각도 그 타이머 기준으로 둔다. */
+static void ToggleTurnSignal(AppState* state, uint8_t direction, uint32_t* lastBlinkTick,
+                             uint32_t* turnStartTick, uint32_t cancelTicks)
 {
   state->turnSignal = (state->turnSignal == direction) ? APP_TURN_NONE : direction;
   state->blinkOn = 1U;
@@ -1173,11 +1174,16 @@ static void ToggleTurnSignal(AppState* state, uint8_t direction,
   if (state->turnSignal == APP_TURN_NONE)
   {
     (void)osTimerStop(turnCancelTimerHandle);
+    return;
   }
-  else if (osTimerStart(turnCancelTimerHandle, cancelTicks) != osOK)
+
+  const uint32_t startTick = osKernelGetTickCount();
+  if (osTimerStart(turnCancelTimerHandle, cancelTicks) != osOK)
   {
     appLog("Turn timer start failed\n");
+    return;
   }
+  *turnStartTick = startTick;
 }
 
 void StartControlTask(void *argument)
@@ -1198,6 +1204,7 @@ void StartControlTask(void *argument)
   uint8_t lastLeft = 0xFFU;
   uint8_t lastRight = 0xFFU;
   uint32_t lastBlinkTick = osKernelGetTickCount();
+  uint32_t turnStartTick = lastBlinkTick;
   const uint32_t turnCancelTicks = (APP_TURN_AUTO_CANCEL_MS * osKernelGetTickFreq() + 999U) / 1000U;
   const uint32_t blinkPeriodTicks = (APP_BLINK_PERIOD_MS * osKernelGetTickFreq() + 999U) / 1000U;
 
@@ -1221,11 +1228,11 @@ void StartControlTask(void *argument)
       }
       else if (command == APP_CMD_TURN_LEFT)
       {
-        ToggleTurnSignal(&state, APP_TURN_LEFT, &lastBlinkTick, turnCancelTicks);
+        ToggleTurnSignal(&state, APP_TURN_LEFT, &lastBlinkTick, &turnStartTick, turnCancelTicks);
       }
       else if (command == APP_CMD_TURN_RIGHT)
       {
-        ToggleTurnSignal(&state, APP_TURN_RIGHT, &lastBlinkTick, turnCancelTicks);
+        ToggleTurnSignal(&state, APP_TURN_RIGHT, &lastBlinkTick, &turnStartTick, turnCancelTicks);
       }
       else if (command == APP_CMD_HAZARD_TOGGLE)
       {
@@ -1238,11 +1245,20 @@ void StartControlTask(void *argument)
       }
       else if (command == APP_CMD_TURN_CANCEL)
       {
+        /* 타이머는 마지막으로 시작한 시각 + 5초 이후에만 만료되므로, 그보다 이른 취소는 이전 타이머가 남긴 명령이다.
+           (osTimerIsRunning은 타이머 태스크가 시작 명령을 처리하기 전이면 0을 돌려주어 판단에 쓸 수 없다.) */
         if (state.turnSignal == APP_TURN_LEFT ||
             state.turnSignal == APP_TURN_RIGHT)
         {
-          state.turnSignal = APP_TURN_NONE;
-          state.blinkOn = 1U;
+          if ((osKernelGetTickCount() - turnStartTick) >= turnCancelTicks)
+          {
+            state.turnSignal = APP_TURN_NONE;
+            state.blinkOn = 1U;
+          }
+          else
+          {
+            appLog("Stale turn cancel ignored\n");
+          }
         }
       }
     }

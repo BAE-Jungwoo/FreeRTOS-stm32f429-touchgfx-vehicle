@@ -48,7 +48,15 @@ void Model::tick()
     }
 #else
 
-    overspeedWarning = speedKmh >= APP_OVERSPEED_ON;
+    // 보드의 WarningTask와 같은 히스테리시스(130 km/h에 켜지고 120 km/h에 꺼짐)
+    if (!overspeedWarning && speedKmh >= APP_OVERSPEED_ON)
+    {
+        overspeedWarning = true;
+    }
+    else if (overspeedWarning && speedKmh <= APP_OVERSPEED_OFF)
+    {
+        overspeedWarning = false;
+    }
 
     if (headlightMode == HEADLIGHT_AUTO &&
         !headlightOn && ambientRaw < APP_LIGHT_ON_THRESHOLD)

@@ -166,17 +166,17 @@ static void BuildControlScenario(void)
       for (int k = 0; k < 20 && cmdCount < MAX_EVENTS; k++)
       {
         cmdEvents[cmdCount].t = t;
-        cmdEvents[cmdCount].cmd = (AppCommand)Rand(5);
+        cmdEvents[cmdCount].cmd = (AppCommand)Rand(4); /* 취소 명령은 GUI가 보내지 않는다 */
         cmdCount++;
       }
       continue;
     }
+    /* GUI가 보내는 명령만 넣는다. APP_CMD_TURN_CANCEL은 실제로도 자동 해제 타이머만 보낸다. */
     uint32_t r = Rand(100);
     AppCommand c = (r < 15) ? APP_CMD_HEADLIGHT_CYCLE
                  : (r < 45) ? APP_CMD_TURN_LEFT
                  : (r < 75) ? APP_CMD_TURN_RIGHT
-                 : (r < 92) ? APP_CMD_HAZARD_TOGGLE
-                 :            APP_CMD_TURN_CANCEL;
+                 :            APP_CMD_HAZARD_TOGGLE;
     cmdEvents[cmdCount].t = t;
     cmdEvents[cmdCount].cmd = c;
     cmdCount++;
@@ -198,6 +198,31 @@ static void BuildControlScenario(void)
     e->d.potRaw = pot;
     e->d.speedKmh = (pot * APP_MAX_SPEED_KMH) / APP_ADC_MAX_VALUE;
     e->d.rpmPercent = (pot * 100) / APP_ADC_MAX_VALUE;
+  }
+}
+
+/* 고정 시나리오. 좌측을 켜고 5초 자동 해제 직전에 우측을 누른다(stale),
+   또는 좌측만 켜고 자동 해제를 기다린다(normal). 센서 값은 20 tick마다 일정하게 들어온다. */
+static void BuildFixedScenario(int stale)
+{
+  cmdEvents[cmdCount].t = 100;
+  cmdEvents[cmdCount].cmd = APP_CMD_TURN_LEFT;
+  cmdCount++;
+  if (stale)
+  {
+    /* 우측 명령이 타이머 만료(5100)보다 먼저 큐에 들어가고, 제어 태스크는 둘을 같은 반복에서 처리한다. */
+    cmdEvents[cmdCount].t = 5095;
+    cmdEvents[cmdCount].cmd = APP_CMD_TURN_RIGHT;
+    cmdCount++;
+  }
+  for (uint32_t t = 20; t < endTick; t += 20)
+  {
+    SensorEvent* e = &sensorEvents[sensorCount++];
+    e->t = t;
+    e->d.ambientRaw = 3700;
+    e->d.potRaw = 1500;
+    e->d.speedKmh = (1500 * APP_MAX_SPEED_KMH) / APP_ADC_MAX_VALUE;
+    e->d.rpmPercent = (1500 * 100) / APP_ADC_MAX_VALUE;
   }
 }
 
@@ -454,7 +479,7 @@ int main(int argc, char** argv)
 {
   if (argc < 3)
   {
-    fprintf(stderr, "usage: %s control|warning|health|sensor seed\n", argv[0]);
+    fprintf(stderr, "usage: %s control|stale|normal|warning|health|sensor seed\n", argv[0]);
     return 2;
   }
   rng = strtoull(argv[2], NULL, 10) * 2654435761ULL + 1ULL;
@@ -476,6 +501,14 @@ int main(int argc, char** argv)
     endTick = 120000U;
     timerFailPercent = 10;
     BuildControlScenario();
+    if (setjmp(exitTask) == 0) StartControlTask(NULL);
+  }
+  else if (strcmp(argv[1], "stale") == 0 || strcmp(argv[1], "normal") == 0)
+  {
+    mode = MODE_CONTROL;
+    endTick = 12000U;
+    timerFailPercent = 0;
+    BuildFixedScenario(strcmp(argv[1], "stale") == 0);
     if (setjmp(exitTask) == 0) StartControlTask(NULL);
   }
   else if (strcmp(argv[1], "warning") == 0)

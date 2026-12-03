@@ -46,6 +46,9 @@ public:
     static const int MAX_SPEED = Model::MAX_SPEED;
 
 protected:
+    /** 게이지 색. 빨간색은 과속 경고 상태를 따르고, 그 외에는 속도로 정한다. */
+    touchgfx::colortype gaugeColor(int kmh) const;
+
     /** 막대 그래프 하나를 비율에 맞춰 다시 그린다. */
     void setBarWidth(touchgfx::Box& bar, int value, int maxValue, int fullWidth);
 
@@ -60,6 +63,9 @@ protected:
     int currentAmbient;
     Model::HeadlightMode currentMode;
     bool currentOn;
+
+    /** 게이지 색에 반영된 과속 경고 상태. */
+    bool gaugeWarning;
 
     /** 화살표 점등 상태. -1 은 "아직 한 번도 안 그림". */
     int leftLit;

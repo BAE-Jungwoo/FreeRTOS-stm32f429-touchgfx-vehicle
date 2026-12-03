@@ -27,6 +27,7 @@ DashboardView::DashboardView()
       currentAmbient(-1),
       currentMode(Model::HEADLIGHT_MODE_COUNT),
       currentOn(false),
+      gaugeWarning(false),
       leftLit(-1),
       rightLit(-1),
       hazardActive(-1)
@@ -145,26 +146,34 @@ void DashboardView::setSpeed(int kmh)
     Unicode::snprintf(speedValueBuffer, SPEEDVALUE_SIZE, "%d", kmh);
     speedValue.invalidate();
 
-    colortype arcColor;
-    if (kmh <= APP_GAUGE_CAUTION_KMH)
-    {
-        arcColor = Color::getColorFromRGB(0, 229, 255);
-    }
-    else if (kmh < APP_OVERSPEED_ON)
-    {
-        arcColor = Color::getColorFromRGB(255, 179, 0);
-    }
-    else
-    {
-        arcColor = Color::getColorFromRGB(255, 59, 48);
-    }
-    gaugeFillPainter.setColor(arcColor);
+    gaugeFillPainter.setColor(gaugeColor(kmh));
     gaugeFill.updateArcEnd(GAUGE_START + (GAUGE_SWEEP * kmh) / MAX_SPEED);
     gaugeFill.invalidate();
 }
 
+colortype DashboardView::gaugeColor(int kmh) const
+{
+    // 경고 문구와 같은 기준(130 km/h에 켜지고 120 km/h에 꺼짐)으로 빨간색을 정한다.
+    if (gaugeWarning)
+    {
+        return Color::getColorFromRGB(255, 59, 48);
+    }
+    if (kmh <= APP_GAUGE_CAUTION_KMH)
+    {
+        return Color::getColorFromRGB(0, 229, 255);
+    }
+    return Color::getColorFromRGB(255, 179, 0);
+}
+
 void DashboardView::setOverspeedWarning(bool active)
 {
+    if (active != gaugeWarning)
+    {
+        gaugeWarning = active;
+        gaugeFillPainter.setColor(gaugeColor(currentSpeed));
+        gaugeFill.invalidate();
+    }
+
     if (active != warnLabel.isVisible())
     {
         warnLabel.setVisible(active);
