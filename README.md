@@ -72,6 +72,14 @@ FreeRTOS의 동적 메모리 할당 실패와 태스크 스택 오버플로 훅�
 
 고장 주입 시험은 `main.c`의 `APP_HEALTH_TEST_DROP_MASK`에 끊을 태스크의 비트(`APP_HEALTH_SENSOR_BIT`, `APP_HEALTH_CONTROL_BIT`, `APP_HEALTH_WARNING_BIT`)를 넣어 빌드합니다. 해당 태스크 신호가 빠지면 `HealthTask`가 IWDG를 갱신하지 않아 약 5초 뒤 MCU가 재시작됩니다. 평소에는 `0U`로 둡니다.
 
+## PC 동작 비교 시험
+
+보드 없이 리팩터링 전후 `main.c`의 태스크 동작이 같은지 PC에서 비교하는 시험이 `Tests/equivalence/`에 있습니다. 실행 방법과 한계는 [Tests/equivalence/README.md](Tests/equivalence/README.md)를 참고합니다.
+
+```powershell
+python Tests/equivalence/run_equivalence.py --seeds 200 --mutants
+```
+
 ## 개발 환경
 
 - STM32CubeIDE
